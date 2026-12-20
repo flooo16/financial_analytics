@@ -40,7 +40,8 @@
       <div class="cp-card-head">
         <div class="cp-hero-figs">
           <div class="cp-eyebrow">Gesamtvermögen</div>
-          <div class="cp-big dash-skeleton" data-draw="head_wert" data-scope="alle" data-source="kennzahlen" data-field="value">—</div>
+          <div class="cp-big dash-skeleton" data-draw="head_wert" data-scope="alle" data-source="verlauf" data-field="total">—</div>
+          <div class="cp-split-line">Depot <b data-draw="konto_depot" data-source="kennzahlen" data-field="value">—</b> · Verrechnungskonto <b data-draw="konto_cash" data-source="kennzahlen" data-field="cash">—</b></div>
           <div class="cp-chips">
             <span class="cp-chip"><span class="k">Kursgewinn</span><b data-draw="head_gewinn" data-scope="alle" data-source="zeitraeume" data-field="kursgewinn">—</b></span>
             <span class="cp-chip"><span class="k">Rendite (TWROR)</span><b data-draw="head_twr" data-scope="alle" data-source="zeitraeume" data-field="twr">—</b></span>
@@ -104,6 +105,7 @@
         <ul class="cp-list">
           <li><span class="nm">Depot <span class="cp-sub" data-draw="konto_pos" data-source="kennzahlen" data-field="positions">—</span></span><b data-draw="konto_depot" data-source="kennzahlen" data-field="value">—</b></li>
           <li><span class="nm">Verrechnungskonto <span class="cp-sub">Saldo aller Buchungen</span></span><b data-draw="konto_cash" data-source="kennzahlen" data-field="cash">—</b></li>
+          <li class="cp-total"><span class="nm">Gesamtvermögen</span><b data-draw="konto_total" data-source="verlauf" data-field="total">—</b></li>
         </ul>
         <h2>Holdings</h2>
         <p class="cp-note">Veränderung gegenüber dem letzten Wochenschlusskurs, in Euro.</p>
@@ -267,13 +269,16 @@
     </div>
   </section>
 
-  <section class="cp-defs" id="methode">
-    <h2>So wird gerechnet</h2>
+  <details class="cp-defs" id="methode">
+    <summary><span>So wird gerechnet</span></summary>
+    <div class="cp-defs-body">
     <div><b>TWROR</b> (zeitgewichtete Rendite) verkettet die Wochenrenditen. Käufe und Verkäufe ändern sie nicht, deshalb taugt sie für den Vergleich mit einem Index.</div>
     <div><b>IZF</b> (interner Zinsfuß) ist die jährliche Verzinsung deines tatsächlich eingesetzten Geldes mit dem Zeitpunkt jeder Buchung. Bei sehr kurzen Zeiträumen wird er nicht angezeigt.</div>
     <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Verlauf mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
     <div><b>Aktueller Wert</b>: mit Live-Kursen (Yahoo Finance, Solana über Kraken), jede Minute neu geladen. Sie sind nicht garantiert in Echtzeit, und der Kurs bei Trade Republic (Lang &amp; Schwarz) kann abweichen, vor allem außerhalb der Xetra-Handelszeit. Im Diagramm ist der aktuelle Stand der letzte Punkt.</div>
-  </section>
+    <div><b>Gesamtvermögen</b> ist der Depotwert plus der Stand des Verrechnungskontos. Das Konto ergibt sich aus allen Buchungen des Exports (Einzahlungen, Käufe, Verkäufe, Erträge, Steuern, Gebühren). Kursgewinn und Rendite beziehen sich nur auf das Depot.</div>
+    </div>
+  </details>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>

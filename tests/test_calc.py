@@ -99,3 +99,25 @@ def test_izf():
     assert irr([("2025-01-01", -100), ("2026-01-01", 110)], 45) == approx(0.1, abs=1e-3)
     assert irr([("2025-01-01", -100), ("2025-01-20", 110)], 45) is None   # zu kurz
     assert irr([("2025-01-01", 100), ("2026-01-01", 110)], 45) is None    # keine Einzahlung
+
+
+def test_gesamtvermoegen_mit_verrechnungskonto(data):
+    last = data["verlauf"][-1]
+    assert last["cash"] == approx(data["kennzahlen"][0]["cash"])
+    assert last["total"] == approx(last["value"] + last["cash"])
+    assert all(r["total"] == approx(r["value"] + r["cash"]) for r in data["verlauf"])
+
+
+def test_wochenlabel_kurs_am_sonntag():
+    import pandas as pd
+    from datetime import date
+    from backend.update_kurse import weekly_rows
+
+    idx = pd.to_datetime(["2026-12-14", "2026-12-18", "2026-12-20"])
+    close = pd.DataFrame({"AAA": [1.0, 2.0, None], "SOL": [10.0, 11.0, 12.0]}, index=idx)
+    # Woche ist abgeschlossen (heute Montag danach): Montag als Datum
+    assert [r["week"] for r in weekly_rows(close, ["AAA", "SOL"], today=date(2026, 12, 21))] == ["2026-12-14"]
+    # Woche läuft noch: letzter Kurstag als Datum
+    rows = weekly_rows(close, ["AAA", "SOL"], today=date(2026, 12, 20))
+    assert rows == [{"week": "2026-12-20", "AAA": 2.0, "SOL": 12.0}]
+

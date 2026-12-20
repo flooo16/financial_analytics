@@ -156,10 +156,17 @@
       legend(box, ser.map((s) => [s.color, s.name]));
       lineChart(box, rows, ser, (v) => pct.format(v), { zero: true });
     } else {
-      const ser = [
-        { name: 'Vermögen', color: c0, get: (r) => r['value' + sfx], area: true },
-        { name: 'Investiertes Kapital', color: muted, get: (r) => r['invested' + sfx], step: true, width: 1.5 },
-      ];
+      const gesamt = box.dataset.scope !== 'inv';
+      const ser = gesamt
+        ? [
+          { name: 'Gesamtvermögen', color: c0, get: (r) => r.total, area: true },
+          { name: 'Depot', color: dash.colors[2], get: (r) => r.value },
+          { name: 'Investiertes Kapital', color: muted, get: (r) => r.invested, step: true, width: 1.5 },
+        ]
+        : [
+          { name: 'Vermögen', color: c0, get: (r) => r['value' + sfx], area: true },
+          { name: 'Investiertes Kapital', color: muted, get: (r) => r['invested' + sfx], step: true, width: 1.5 },
+        ];
       if (bm && c === 'Alle') ser.push({ name: bm.short + ' mit gleichen Käufen', color: c1, get: (r) => r['sim_' + bmId], dashed: true });
       legend(box, ser.map((s) => [s.color, s.name, s.dashed ? 'dash' : undefined]));
       lineChart(box, rows, ser, (v) => eur0.format(v), { floor0: true });
@@ -170,7 +177,7 @@
   draw('head_wert', ['kennzahlen', 'klassen', 'verlauf'], (el, kz, kl, vl) => {
     const c = el.dataset.scope === 'inv' ? (dash.params().klasse || 'Alle') : 'Alle';
     const last = vl[vl.length - 1];
-    put(el, eurF.format(c === 'Alle' ? last.value : last['value_' + c]));
+    put(el, eurF.format(el.dataset.scope !== 'inv' ? last.total : c === 'Alle' ? last.value : last['value_' + c]));
   }, true);
   draw('head_gewinn', ['zeitraeume', 'klassen'], (el, zr, kl) => {
     const p = dash.params(); const per = p.zeitraum || 'Max';
@@ -259,6 +266,7 @@
   // Konten und Holdings
   draw('konto_depot', ['kennzahlen'], (el, k) => put(el, eurF.format(k[0].value)), true);
   draw('konto_cash', ['kennzahlen'], (el, k) => put(el, eurF.format(k[0].cash)), true);
+  draw('konto_total', ['verlauf'], (el, v) => put(el, eurF.format(v[v.length - 1].total)), true);
   draw('konto_pos', ['kennzahlen'], (el, k) => put(el, k[0].positions + ' Positionen'), true);
   const holdList = (el, rows) => {
     el.replaceChildren(...rows.map((r) => {
