@@ -13,8 +13,8 @@
   const sign = (el, v) => { el.classList.toggle('pos', v > 0); el.classList.toggle('neg', v < 0); };
   const BAD = ['error', 'missing', 'declined', 'connect'];
   const TABS = ['uebersicht', 'investments', 'woche', 'ertraege'];
-  const KFMT = { invested: eurF, kursgewinn: seur, realized: seur, dividends: eurF, interest: eurF, taxfees: eurF, taxes: eurF, fees: eurF, irr: pct, twr: pct };
-  const SIGNED = ['kursgewinn', 'realized', 'irr', 'twr'];
+  const KFMT = { invested: eurF, kursgewinn: seur, realized: seur, dividends: eurF, interest: eurF, taxfees: eurF, taxes: eurF, fees: eurF, irr: pct, twr: pct, infl: pct, irr_real: pct, twr_real: pct };
+  const SIGNED = ['kursgewinn', 'realized', 'irr', 'twr', 'irr_real', 'twr_real'];
 
   // Steuerung
   root.addEventListener('click', (e) => {
@@ -227,6 +227,15 @@
     mark(el, k, 'period=' + r.period);
     const v = r[k];
     put(el, v == null ? '–' : KFMT[k].format(v), SIGNED.includes(k) && v != null ? v : 0);
+  }, true);
+
+  // Hinweis unter den Kennzahlen: Stand der Inflationsdaten
+  const MONATE = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  draw('infl_note', ['kpi_periode'], (el, rows) => {
+    const bis = rows.find((r) => r.infl_bis)?.infl_bis;
+    if (!bis) { el.textContent = 'Keine Inflationsdaten vorhanden; sie kommen mit dem nächsten Kurs-Update (update_kurse).'; return; }
+    const [y, m] = bis.split('-');
+    el.textContent = `Real = inflationsbereinigt mit dem Verbraucherpreisindex für Österreich (HVPI, Eurostat), Daten bis ${MONATE[+m - 1]} ${y}. Für die Zeit danach ist keine Inflation angesetzt.`;
   }, true);
 
   // Aufteilung: Donut und Tabelle

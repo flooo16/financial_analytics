@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from ..inflation import deflate
 from .common import by_date, eur_price, irr, num, shift
 from .verlauf import KLASSEN_LABEL
 
@@ -87,9 +88,16 @@ def kennzahlen(verlauf_rows: list[dict], positionen_rows: list[dict], transaktio
     }]
 
 
-def kpi_periode(transaktionen: list[dict], verlauf_rows: list[dict], zeitraeume_rows: list[dict]) -> list[dict]:
+def kpi_periode(transaktionen: list[dict], verlauf_rows: list[dict], zeitraeume_rows: list[dict],
+                inflation=None) -> list[dict]:
     """Investiertes Kapital, Kursgewinn, realisierte Gewinne, Dividenden, Zinsen, Steuern,
-    Gebühren, IZF und TWROR je Zeitraum."""
+    Gebühren, IZF und TWROR je Zeitraum, dazu die Inflation im Zeitraum und beide Renditen
+    real (inflationsbereinigt), wenn ein Preisindex vorliegt.
+
+    TWROR real = (1 + TWROR) / (1 + Inflation) − 1.
+    IZF real: jede Zahlung wird mit der Inflation ab ihrem Datum auf die Kaufkraft am Ende
+    des Zeitraums umgerechnet, dann der IZF dieser Zahlungen berechnet.
+    """
     last = verlauf_rows[-1]
     by_week = {r["week"]: r for r in verlauf_rows}
 
@@ -121,6 +129,13 @@ def kpi_periode(transaktionen: list[dict], verlauf_rows: list[dict], zeitraeume_
         if s:
             fl.insert(0, (s["week"], -s["value"]))
         fl.append((last["week"], last["value"]))
+        real = {"infl": None, "irr_real": None, "twr_real": None, "infl_bis": None}
+        if inflation:
+            start, end = fl[0][0], fl[-1][0]
+            infl = inflation.change(start, end)
+            real = {"infl": infl, "irr_real": irr(deflate(fl, inflation), 45),
+                    "twr_real": (1 + z["twr"]) / (1 + infl) - 1 if z["twr"] is not None else None,
+                    "infl_bis": inflation.last_month}
         fees = -sum(num(t["fee"]) for t in in_p if t["category"] == "TRADING")
         taxes = -sum(num(t["tax"]) for t in in_p)
         out.append({
@@ -133,6 +148,7 @@ def kpi_periode(transaktionen: list[dict], verlauf_rows: list[dict], zeitraeume_
             "fees": fees, "taxes": taxes, "taxfees": fees + taxes,
             "irr": irr(fl, 45),
             "twr": z["twr"],
+            **real,
         })
     return out
 

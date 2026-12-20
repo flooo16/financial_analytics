@@ -16,6 +16,7 @@ DATA_DIR = Path(os.environ.get("FINANCIAL_ANALYTICS_DATA_DIR", Path(__file__).re
 TRANSAKTIONEN = "transaktionen.csv"
 KURSE = "kurse_woechentlich.csv"
 WERTPAPIERE = "wertpapiere.json"
+INFLATION = "inflation.csv"  # optional: ohne Datei keine realen Renditen
 
 Row = dict[str, str]
 
@@ -38,15 +39,23 @@ def load_wertpapiere(data_dir: Path | None = None) -> list[dict]:
         return json.load(f)
 
 
+def load_inflation(data_dir: Path | None = None) -> list[Row]:
+    path = (data_dir or DATA_DIR) / INFLATION
+    return _read_csv(path) if path.exists() else []
+
+
 def load_all(data_dir: Path | None = None) -> dict:
     return {
         "transaktionen": load_transaktionen(data_dir),
         "kurse": load_kurse(data_dir),
         "wertpapiere": load_wertpapiere(data_dir),
+        "inflation": load_inflation(data_dir),
     }
 
 
 def stamp(data_dir: Path | None = None) -> tuple:
     """Änderungszeitpunkte der Dateien – ändert sich einer, wird neu gerechnet."""
     d = data_dir or DATA_DIR
-    return tuple((d / n).stat().st_mtime_ns for n in (TRANSAKTIONEN, KURSE, WERTPAPIERE))
+    files = tuple((d / n).stat().st_mtime_ns for n in (TRANSAKTIONEN, KURSE, WERTPAPIERE))
+    infl = d / INFLATION
+    return files + (infl.stat().st_mtime_ns if infl.exists() else 0,)

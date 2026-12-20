@@ -164,3 +164,53 @@ def test_historie_fuer_neuen_ticker():
     assert done == ["NEU"] and seen["start"] == date(2025, 1, 6)  # eine Woche Vorlauf
     assert [r["NEU"] for r in rows] == ["5", "5", "7", "7"]  # Lücken mit letztem Kurs
     assert all(r["AAA"] == "1" for r in rows)  # andere Spalten unberührt
+
+
+# ---------- Inflation ----------
+
+def _index(monthly: float, months: int = 36, start=(2024, 1)):
+    """Preisindex mit konstanter monatlicher Inflation."""
+    from backend.inflation import Index
+
+    y, m = start
+    rows = []
+    for i in range(months):
+        rows.append({"month": f"{y + (m - 1 + i) // 12}-{(m - 1 + i) % 12 + 1:02d}", "index": str(100 * (1 + monthly) ** i)})
+    return Index(rows)
+
+
+def test_preisindex_nachschlagen():
+    from backend.inflation import Index
+
+    ix = Index([{"month": "2025-01", "index": "100"}, {"month": "2025-02", "index": "102"}])
+    assert ix.at("2025-01-31") == 100 and ix.at("2025-02-15") == 102
+    assert ix.at("2026-06-01") == 102            # nach dem letzten Monat: letzter Wert
+    assert ix.at("2024-05-01") == 100            # davor: erster Wert
+    assert ix.change("2025-01-10", "2025-02-10") == approx(0.02)
+    assert ix.last_month == "2025-02" and not Index([])
+
+
+def test_izf_real_zwei_zahlungen():
+    from backend.calc.common import irr
+    from backend.inflation import deflate
+
+    ix = _index(0.01)                               # 1 % pro Monat
+    fl = [("2024-01-15", -100.0), ("2026-01-15", 150.0)]
+    nominal, real = irr(fl, 45), irr(deflate(fl, ix), 45)
+    pi = 1.01 ** 12 - 1                             # Inflation pro Jahr
+    assert real == approx((1 + nominal) / (1 + pi) - 1, abs=2e-3)
+    assert irr(deflate(fl, _index(0.0)), 45) == approx(nominal)   # ohne Inflation gleich
+
+
+def test_kennzahlen_real(data, data_dir):
+    from backend.calc.positionen import kpi_periode
+    from backend.loader import load_transaktionen
+
+    tx = load_transaktionen(data_dir)
+    ix = _index(0.005, start=(2024, 6))
+    rows = kpi_periode(tx, data["verlauf"], data["zeitraeume"], ix)
+    for r in rows:
+        assert r["infl"] is not None and r["infl_bis"] == ix.last_month
+        assert r["twr_real"] == approx((1 + r["twr"]) / (1 + r["infl"]) - 1)
+    # ohne Index: keine realen Werte
+    assert all(r["infl"] is None and r["twr_real"] is None for r in kpi_periode(tx, data["verlauf"], data["zeitraeume"]))
