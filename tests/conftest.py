@@ -52,6 +52,8 @@ def no_network(monkeypatch):
         monkeypatch.setattr(wertpapier_suche, name, blocked)
     monkeypatch.setattr(update_kurse, "fetch_daily", blocked)
     monkeypatch.setattr(update_kurse, "fetch_intraday", blocked)
+    from backend import inflation
+    monkeypatch.setattr(inflation, "fetch", blocked)
 
 
 @pytest.fixture

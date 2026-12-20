@@ -45,6 +45,8 @@ Das Skript bringt den Export ins Dashboard-Format, zeigt die neuen Buchungen und
 
 Das Skript holt die Kurse ab der Vorwoche der letzten Zeile neu und ersetzt diese Wochen. Wochen ohne Handel übernehmen den letzten Kurs. Fehlt für Prime All-World (WEBJ.DE) ein Kurs, nimmt das Skript die Euro-Notierung WEBG.DE und rechnet sie in USD um.
 
+Am Ende holt es auch die Inflationsdaten nach `data/inflation.csv`: den Harmonisierten Verbraucherpreisindex (HVPI) für Österreich von Eurostat, kostenlos und ohne Anmeldung. Einzeln geht das mit `.venv/bin/python -m backend.inflation`. Fehlt die Datei, zeigt das Dashboard keine realen Renditen, alles andere funktioniert.
+
 ## Live-Kurse
 
 Der aktuelle Depotwert, die Positionen und Top/Flop rechnen mit Live-Kursen, beide Quellen sind kostenlos:
@@ -81,6 +83,7 @@ backend/
   import_transaktionen.py  Trade-Republic-Export einspielen
   wertpapier_suche.py      ISIN → Ticker und Stammdaten (Yahoo, OpenFIGI)
   update_kurse.py   neue Wochenkurse von Yahoo Finance
+  inflation.py      Inflation (HVPI Österreich, Eurostat)
 frontend/
   index.html        drei Tabs: Übersicht, Investments, Erträge & Kosten
   dash.js           lädt /api/data jede Minute, hält die Filter in der URL (#tab=…&zeitraum=…)
@@ -102,5 +105,6 @@ API-Dokumentation: <http://localhost:8765/api/docs>
 
 - **TWROR** (zeitgewichtete Rendite): verkettet die Wochenrenditen. Käufe und Verkäufe ändern sie nicht, deshalb eignet sie sich für den Vergleich mit einem Index.
 - **IZF** (interner Zinsfuß): die jährliche Verzinsung des tatsächlich eingesetzten Geldes, mit dem Zeitpunkt jeder Buchung. Bei sehr kurzen Zeiträumen wird er nicht angezeigt.
+- **Real** (inflationsbereinigt): TWROR real = (1 + TWROR) ÷ (1 + Inflation im Zeitraum) − 1. Für den IZF real wird jede Zahlung mit der Inflation ab ihrem Datum auf die Kaufkraft am Ende des Zeitraums umgerechnet. Eurostat veröffentlicht einen Monat etwa Mitte des Folgemonats; für die Zeit danach ist keine Inflation angesetzt.
 - **Kursgewinn**: die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden.
 - **Vergleich**: dieselben Beträge in denselben Wochen in den gewählten ETF investiert.

@@ -77,8 +77,11 @@
         <div class="cp-tile"><span class="lbl">Steuern &amp; Gebühren</span><span class="val" data-draw="kpi" data-scope="k" data-k="taxfees" data-source="kpi_periode">—</span></div>
         <div class="cp-tile"><span class="lbl">Rendite (IZF) p. a.</span><span class="val" data-draw="kpi" data-scope="k" data-k="irr" data-source="kpi_periode">—</span></div>
         <div class="cp-tile"><span class="lbl">Rendite (TWROR)</span><span class="val" data-draw="kpi" data-scope="k" data-k="twr" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Inflation im Zeitraum</span><span class="val" data-draw="kpi" data-scope="k" data-k="infl" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Rendite (IZF) real p. a.</span><span class="val" data-draw="kpi" data-scope="k" data-k="irr_real" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Rendite (TWROR) real</span><span class="val" data-draw="kpi" data-scope="k" data-k="twr_real" data-source="kpi_periode">—</span></div>
       </div>
-      <p class="cp-note">Inflation und Realrendite sind hier nicht enthalten, weil keine Inflationsdaten angebunden sind.</p>
+      <p class="cp-note" data-draw="infl_note" data-source="kpi_periode">—</p>
     </div>
 
     <div class="cp-grid">
@@ -303,6 +306,7 @@
     <div><b>IZF</b> (interner Zinsfuß) ist die jährliche Verzinsung deines tatsächlich eingesetzten Geldes mit dem Zeitpunkt jeder Buchung. Bei sehr kurzen Zeiträumen wird er nicht angezeigt.</div>
     <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Verlauf mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
     <div><b>Aktueller Wert</b>: mit Live-Kursen (Yahoo Finance, Solana über Kraken), jede Minute neu geladen. Sie sind nicht garantiert in Echtzeit, und der Kurs bei Trade Republic (Lang &amp; Schwarz) kann abweichen, vor allem außerhalb der Xetra-Handelszeit. Im Diagramm ist der aktuelle Stand der letzte Punkt.</div>
+    <div><b>Real</b> (inflationsbereinigt): mit dem Harmonisierten Verbraucherpreisindex für Österreich (HVPI, Eurostat). <b>TWROR real</b> = (1 + TWROR) ÷ (1 + Inflation im Zeitraum) − 1. Für den <b>IZF real</b> wird jede Ein- und Auszahlung mit der Inflation ab ihrem Datum auf die Kaufkraft am Ende des Zeitraums umgerechnet und daraus der IZF berechnet. Eurostat veröffentlicht einen Monat etwa Mitte des Folgemonats; für die Zeit danach ist keine Inflation angesetzt, beim letzten Monat ist der reale Wert deshalb wenig aussagekräftig.</div>
     <div><b>Gesamtvermögen</b> ist der Depotwert plus der Stand des Verrechnungskontos. Das Konto ergibt sich aus allen Buchungen des Exports (Einzahlungen, Käufe, Verkäufe, Erträge, Steuern, Gebühren). Kursgewinn und Rendite beziehen sich nur auf das Depot.</div>
     <div><b>Wochenrückblick</b>: Veränderung jeder offenen Position gegenüber dem Schlusskurs der Vorwoche. Wird in der laufenden Woche noch nicht gehandelt (Wochenende, Montag früh), zeigt er die zuletzt abgeschlossene Woche. In Euro ist das die heutige Stückzahl mal der Kursdifferenz, Käufe und Verkäufe der laufenden Woche zählen also nicht als Gewinn.</div>
     </div>
