@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from .common import by_date, eur_price, irr, num, shift
 from .verlauf import KLASSEN_LABEL
 
@@ -135,12 +137,25 @@ def kpi_periode(transaktionen: list[dict], verlauf_rows: list[dict], zeitraeume_
     return out
 
 
-def performer(positionen_rows: list[dict], kurse_eur_rows: list[dict]) -> list[dict]:
-    """Offene Positionen mit Kursveränderung gegenüber der Vorwoche, absteigend."""
+def performer(positionen_rows: list[dict], kurse_eur_rows: list[dict], stand: str | None = None) -> list[dict]:
+    """Offene Positionen mit Kursveränderung in Prozent und in Euro (Stückzahl × Kursdifferenz),
+    absteigend nach Prozent.
+
+    Verglichen werden die aktuellen Kurse mit dem Schluss der Vorwoche: der letzten
+    Wochenzeile, die vor der Woche der aktuellen Börsenkurse liegt. Gibt es in der laufenden
+    Woche noch keinen Handel (Wochenende, Montag früh), ist das die abgeschlossene Woche.
+    """
     a = kurse_eur_rows[-1]
-    b = kurse_eur_rows[-2] if len(kurse_eur_rows) > 1 else None
+    cur = date.fromisoformat((stand or a["week"])[:10])
+    cur_monday = cur - timedelta(days=cur.weekday())
+    basis = [r for r in kurse_eur_rows[:-1] if date.fromisoformat(r["week"]) < cur_monday]
+    b = basis[-1] if basis else None
     rows = [
-        {"isin": p["isin"], "name": p["name"], "price": a[p["isin"]], "change": a[p["isin"]] / b[p["isin"]] - 1}
+        {"isin": p["isin"], "name": p["name"], "kind": p["kind"], "price": a[p["isin"]],
+         "prev_price": b[p["isin"]], "change": a[p["isin"]] / b[p["isin"]] - 1,
+         "value": p["shares"] * a[p["isin"]],
+         "change_eur": p["shares"] * (a[p["isin"]] - b[p["isin"]]),
+         "since": b["week"]}
         for p in positionen_rows
         if p["status"] == "offen" and a.get(p["isin"]) and b and b.get(p["isin"])
     ]

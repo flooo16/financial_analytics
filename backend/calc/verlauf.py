@@ -20,8 +20,8 @@ def kurse_eur(kurse: list[dict], wertpapiere: list[dict]) -> list[dict]:
 
 
 def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict]) -> list[dict]:
-    """Depotwert, netto investiertes Kapital, TWROR und Vergleichs-Simulation je Woche,
-    gesamt und je Anlageklasse."""
+    """Depotwert, Stand des Verrechnungskontos, netto investiertes Kapital, TWROR und
+    Vergleichs-Simulation je Woche, gesamt und je Anlageklasse."""
     depot = [w for w in wertpapiere if w["role"] == "depot"]
     bms = [w for w in wertpapiere if w["role"] == "benchmark"]
     kind = {w["isin"]: w["kind"] for w in depot}
@@ -38,7 +38,9 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
     ik = {c: 1.0 for c in kinds}   # Index der zeitgewichteten Rendite je Klasse
     ivk = {c: 0.0 for c in kinds}  # netto investiert je Klasse
     dk = {c: 0.0 for c in kinds}   # Dividenden je Klasse
-    i = 0
+    alle = sorted(transaktionen, key=lambda t: t["date"])  # für den Kontostand
+    i = ci = 0
+    cash = 0.0
     invested = divs = prev = 0.0
     idx = 1.0
     started = False
@@ -64,6 +66,11 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
                 dv += d
                 if c:
                     dvk[c] += d
+        # Verrechnungskonto: alle Buchungen bis Wochenende, in der letzten Zeile alle
+        while ci < len(alle) and (j == len(kurse) - 1 or alle[ci]["date"] <= end):
+            t = alle[ci]
+            ci += 1
+            cash += num(t["amount"]) + num(t["fee"]) + num(t["tax"])
         if not started and flow == 0:
             continue
         if not started:
@@ -85,7 +92,8 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
         divs += dv
         prev = value
 
-        row = {"week": k["week"], "value": value, "invested": invested, "flow": flow,
+        row = {"week": k["week"], "value": value, "cash": cash, "total": value + cash,
+               "invested": invested, "flow": flow,
                "dividends": divs, "twr": idx - 1}
         for c in kinds:
             if pk[c] + fk[c] > 0:

@@ -41,6 +41,8 @@
   --up-soft: rgba(10, 172, 35, 0.10);
   --down: #c8323a;
   --down-soft: rgba(220, 60, 61, 0.10);
+  --up-bar: #2fae55;
+  --down-bar: #e5484d;
 
   /* Diagramm */
   --grid: #eceef2;
@@ -77,6 +79,8 @@
     --up-soft: rgba(83, 197, 86, 0.14);
     --down: #f0716f;
     --down-soft: rgba(235, 98, 99, 0.16);
+    --up-bar: #3fb950;
+    --down-bar: #e5534b;
     --grid: #252930;
     --axis: #474c55;
     --reference: #8a909b;

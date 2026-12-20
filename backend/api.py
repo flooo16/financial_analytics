@@ -49,7 +49,8 @@ def datasets(with_live: bool = True) -> dict:
     with _lock:
         if _cache["key"] != key:
             kurse, merged = live.merge_into_kurse(raw["kurse"], quotes)
-            data = compute_all(raw["transaktionen"], kurse, raw["wertpapiere"])
+            stand = quotes["boerse_stand"][:10] if merged and quotes.get("boerse_stand") else None
+            data = compute_all(raw["transaktionen"], kurse, raw["wertpapiere"], stand)
             if merged:
                 data["verlauf"][-1]["live"] = True
                 data["kurse_eur"][-1]["live"] = True

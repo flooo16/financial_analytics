@@ -9,8 +9,10 @@ from .positionen import aufteilung, buchungen, kennzahlen, kpi_periode, performe
 from .verlauf import klassen, kurse_eur, verlauf, zeitraeume
 
 
-def compute_all(transaktionen: list[dict], kurse: list[dict], wertpapiere: list[dict]) -> dict:
-    """Alle Datensätze in Abhängigkeitsreihenfolge berechnen."""
+def compute_all(transaktionen: list[dict], kurse: list[dict], wertpapiere: list[dict],
+                stand: str | None = None) -> dict:
+    """Alle Datensätze in Abhängigkeitsreihenfolge berechnen. `stand`: Datum der aktuellen
+    Börsenkurse (bei Live-Kursen), sonst das Datum der letzten Kurszeile."""
     d: dict = {"wertpapiere": wertpapiere}
     d["kurse_eur"] = kurse_eur(kurse, wertpapiere)
     d["verlauf"] = verlauf(transaktionen, wertpapiere, kurse)
@@ -19,7 +21,7 @@ def compute_all(transaktionen: list[dict], kurse: list[dict], wertpapiere: list[
     d["positionen"] = positionen(transaktionen, wertpapiere, kurse)
     d["kennzahlen"] = kennzahlen(d["verlauf"], d["positionen"], transaktionen)
     d["kpi_periode"] = kpi_periode(transaktionen, d["verlauf"], d["zeitraeume"])
-    d["performer"] = performer(d["positionen"], d["kurse_eur"])
+    d["performer"] = performer(d["positionen"], d["kurse_eur"], stand)
     d["aufteilung"] = aufteilung(d["positionen"])
     d["buchungen"] = buchungen(transaktionen)
     d["ertraege"] = ertraege(transaktionen)
