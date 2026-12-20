@@ -19,7 +19,8 @@
     <nav class="cp-tabs" aria-label="Bereiche" id="nav">
       <button type="button" data-param="tab" data-val="uebersicht" id="tab-uebersicht">Übersicht</button>
       <button type="button" data-param="tab" data-val="investments" id="tab-investments">Investments</button>
-      <button type="button" data-param="tab" data-val="ertraege" id="tab-ertraege">Erträge &amp; Kosten</button>
+      <button type="button" data-param="tab" data-val="woche" id="tab-woche" aria-label="Wochenrückblick"><span class="cp-lg">Wochenrückblick</span><span class="cp-sm" aria-hidden="true">Woche</span></button>
+      <button type="button" data-param="tab" data-val="ertraege" id="tab-ertraege" aria-label="Erträge &amp; Kosten">Erträge<span class="cp-lg"> &amp; Kosten</span></button>
     </nav>
     <div class="cp-asof">
       <span class="cp-live" data-draw="t_live" data-source="live"></span>
@@ -107,12 +108,6 @@
           <li><span class="nm">Verrechnungskonto <span class="cp-sub">Saldo aller Buchungen</span></span><b data-draw="konto_cash" data-source="kennzahlen" data-field="cash">—</b></li>
           <li class="cp-total"><span class="nm">Gesamtvermögen</span><b data-draw="konto_total" data-source="verlauf" data-field="total">—</b></li>
         </ul>
-        <h2>Holdings</h2>
-        <p class="cp-note">Veränderung gegenüber dem letzten Wochenschlusskurs, in Euro.</p>
-        <div class="cp-grid">
-          <div><h3>Top-Performer</h3><ul class="cp-list" data-draw="top" data-source="performer"></ul></div>
-          <div><h3>Flop-Performer</h3><ul class="cp-list" data-draw="flop" data-source="performer"></ul></div>
-        </div>
       </div>
     </div>
   </section>
@@ -221,6 +216,38 @@
     </div>
   </section>
 
+  <!-- WOCHENRÜCKBLICK -->
+  <section class="cp-page" id="woche" hidden>
+    <div class="cp-card cp-hero" id="card-woche">
+      <div class="cp-card-head">
+        <div class="cp-hero-figs">
+          <div class="cp-eyebrow">Kursveränderung deines Depots</div>
+          <div class="cp-big dash-skeleton" data-draw="woche_eur" data-source="performer" data-field="change_eur">—</div>
+          <div class="cp-chips">
+            <span class="cp-chip"><span class="k">Veränderung</span><b data-draw="woche_pct" data-source="performer">—</b></span>
+            <span class="cp-chip neutral"><span class="k">Im Plus</span><b data-draw="woche_plus" data-source="performer">—</b></span>
+          </div>
+        </div>
+      </div>
+      <p class="cp-note" data-draw="woche_basis" data-source="performer kennzahlen live">—</p>
+    </div>
+
+    <div class="cp-card" id="card-woche-alle">
+      <div class="cp-card-head">
+        <h2>Alle Positionen</h2>
+        <div class="cp-seg" role="group" aria-label="Darstellung">
+          <button type="button" data-param="wmass" data-val="pct">%</button><button type="button" data-param="wmass" data-val="eur">€</button>
+        </div>
+      </div>
+      <div class="cp-chart cp-bars" id="ch-woche" data-draw="chart_woche" data-source="performer"></div>
+    </div>
+
+    <div class="cp-grid">
+      <div class="cp-card"><h2>Top-Performer</h2><ul class="cp-list" data-draw="top" data-source="performer"></ul></div>
+      <div class="cp-card"><h2>Flop-Performer</h2><ul class="cp-list" data-draw="flop" data-source="performer"></ul></div>
+    </div>
+  </section>
+
   <!-- ERTRÄGE & KOSTEN -->
   <section class="cp-page" id="ertraege" hidden>
     <div class="cp-card" id="card-etiles">
@@ -277,6 +304,7 @@
     <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Verlauf mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
     <div><b>Aktueller Wert</b>: mit Live-Kursen (Yahoo Finance, Solana über Kraken), jede Minute neu geladen. Sie sind nicht garantiert in Echtzeit, und der Kurs bei Trade Republic (Lang &amp; Schwarz) kann abweichen, vor allem außerhalb der Xetra-Handelszeit. Im Diagramm ist der aktuelle Stand der letzte Punkt.</div>
     <div><b>Gesamtvermögen</b> ist der Depotwert plus der Stand des Verrechnungskontos. Das Konto ergibt sich aus allen Buchungen des Exports (Einzahlungen, Käufe, Verkäufe, Erträge, Steuern, Gebühren). Kursgewinn und Rendite beziehen sich nur auf das Depot.</div>
+    <div><b>Wochenrückblick</b>: Veränderung jeder offenen Position gegenüber dem Schlusskurs der Vorwoche. Wird in der laufenden Woche noch nicht gehandelt (Wochenende, Montag früh), zeigt er die zuletzt abgeschlossene Woche. In Euro ist das die heutige Stückzahl mal der Kursdifferenz, Käufe und Verkäufe der laufenden Woche zählen also nicht als Gewinn.</div>
     </div>
   </details>
 </div>

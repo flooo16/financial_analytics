@@ -3,7 +3,7 @@
 // Gleiche Schnittstelle wie im Artefakt: dash.data, dash.draw, dash.onData, dash.params …
 window.dash = (() => {
   const DEFAULTS = {
-    tab: 'uebersicht', ansicht: 'verm', zeitraum: 'Max', bm: 'MSCIWORLD', dim: 'Klasse',
+    tab: 'uebersicht', wmass: 'pct', ansicht: 'verm', zeitraum: 'Max', bm: 'MSCIWORLD', dim: 'Klasse',
     kzeit: 'Max', ezeit: 'Max', klasse: 'Alle', pfilter: 'Alle', pos: '-',
   };
   const draws = new Map();

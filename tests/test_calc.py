@@ -108,6 +108,16 @@ def test_gesamtvermoegen_mit_verrechnungskonto(data):
     assert all(r["total"] == approx(r["value"] + r["cash"]) for r in data["verlauf"])
 
 
+def test_wochenrueckblick_in_euro(data):
+    a, b = data["kurse_eur"][-1], data["kurse_eur"][-2]
+    pos = {p["isin"]: p for p in data["positionen"]}
+    assert data["performer"]
+    for r in data["performer"]:
+        assert r["since"] == b["week"]
+        assert r["change_eur"] == approx(pos[r["isin"]]["shares"] * (a[r["isin"]] - b[r["isin"]]))
+        assert r["change"] == approx(a[r["isin"]] / b[r["isin"]] - 1)
+
+
 def test_wochenlabel_kurs_am_sonntag():
     import pandas as pd
     from datetime import date
@@ -121,3 +131,16 @@ def test_wochenlabel_kurs_am_sonntag():
     rows = weekly_rows(close, ["AAA", "SOL"], today=date(2026, 12, 20))
     assert rows == [{"week": "2026-12-20", "AAA": 2.0, "SOL": 12.0}]
 
+
+def test_wochenrueckblick_basis():
+    from backend.calc.positionen import performer
+
+    pos = [{"isin": "A", "name": "A", "kind": "ETF", "status": "offen", "shares": 2.0}]
+    k = [{"week": "2026-12-07", "A": 100.0}, {"week": "2026-12-14", "A": 110.0}, {"week": "2026-12-21", "A": 110.0}]
+    # Live-Kurse vom Freitag, laufende Woche noch ohne Handel: abgeschlossene Woche gegen Vorwoche
+    r = performer(pos, k, stand="2026-12-18")[0]
+    assert r["since"] == "2026-12-07" and r["change"] == approx(0.10) and r["change_eur"] == approx(20.0)
+    # Börse handelt wieder: laufende Woche gegen den letzten Wochenschluss
+    k[-1]["A"] = 121.0
+    r = performer(pos, k, stand="2026-12-21")[0]
+    assert r["since"] == "2026-12-14" and r["change"] == approx(0.10)

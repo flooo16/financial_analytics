@@ -12,7 +12,7 @@
   const mfmt = (s) => new Date(s + '-01T00:00:00Z').toLocaleDateString('de-AT', { month: 'short', year: '2-digit', timeZone: 'UTC' });
   const sign = (el, v) => { el.classList.toggle('pos', v > 0); el.classList.toggle('neg', v < 0); };
   const BAD = ['error', 'missing', 'declined', 'connect'];
-  const TABS = ['uebersicht', 'investments', 'ertraege'];
+  const TABS = ['uebersicht', 'investments', 'woche', 'ertraege'];
   const KFMT = { invested: eurF, kursgewinn: seur, realized: seur, dividends: eurF, interest: eurF, taxfees: eurF, taxes: eurF, fees: eurF, irr: pct, twr: pct };
   const SIGNED = ['kursgewinn', 'realized', 'irr', 'twr'];
 
@@ -272,7 +272,7 @@
     el.replaceChildren(...rows.map((r) => {
       const li = document.createElement('li');
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = r.name;
-      const pr = document.createElement('span'); pr.className = 'sec'; pr.textContent = eurF.format(r.price);
+      const pr = document.createElement('span'); pr.className = 'sec'; pr.textContent = seur.format(r.change_eur); pr.title = 'Kurs ' + eurF.format(r.price);
       const ch = document.createElement('b'); ch.textContent = pct.format(r.change); sign(ch, r.change);
       const right = document.createElement('span'); right.style.display = 'inline-flex'; right.style.gap = '10px'; right.append(pr, ch);
       li.append(nm, right); return li;
@@ -280,6 +280,69 @@
   };
   draw('top', ['performer'], (el, rows) => holdList(el, rows.slice(0, Math.min(3, Math.floor(rows.length / 2)))));
   draw('flop', ['performer'], (el, rows) => { const k = Math.min(3, Math.floor(rows.length / 2)); holdList(el, rows.slice(rows.length - k).reverse()); });
+
+  // Wochenrückblick: Summe, Anteil im Plus, Basis
+  const wsum = (rows) => {
+    const d = rows.reduce((a, r) => a + r.change_eur, 0);
+    const base = rows.reduce((a, r) => a + r.value - r.change_eur, 0);
+    return { d, p: base ? d / base : 0 };
+  };
+  draw('woche_eur', ['performer'], (el, rows) => { const w = wsum(rows); put(el, seur.format(w.d), w.d); }, true);
+  draw('woche_pct', ['performer'], (el, rows) => { const w = wsum(rows); put(el, pct.format(w.p), w.p); }, true);
+  draw('woche_plus', ['performer'], (el, rows) => put(el, `${rows.filter((r) => r.change > 0).length} von ${rows.length}`), true);
+  draw('woche_basis', ['performer', 'kennzahlen', 'live'], (el, rows, k, lv) => {
+    if (!rows.length) { el.textContent = 'Keine offenen Positionen mit Kursen für beide Wochen.'; return; }
+    const jetzt = lv.aktiv && lv.boerse_stand ? 'den Live-Kursen von ' + dtfmt(lv.boerse_stand) : 'den Kursen der Woche ab ' + dfmt(k[0].asof);
+    el.textContent = `Vergleich von ${jetzt} mit dem Schlusskurs der Woche ab ${dfmt(rows[0].since)}. Stückzahl × Kursdifferenz, ohne Käufe und Verkäufe.`;
+  }, true);
+
+  // Wochenrückblick: alle Positionen als Balken um die Nulllinie
+  draw('chart_woche', ['performer'], (box, rows0) => {
+    box.replaceChildren();
+    const W = box.clientWidth; if (!W || !rows0.length) return;
+    const eur = dash.params().wmass === 'eur';
+    const val = (r) => (eur ? r.change_eur : r.change);
+    const fmt = (v) => (eur ? seur.format(v) : pct.format(v));
+    const rows = [...rows0].sort((a, b) => val(b) - val(a));
+    const BAR = 20, GAP = 12, H = rows.length * (BAR + GAP) + 8;
+    const nameW = Math.min(170, W * 0.34), valW = 84;
+    const ext = d3.max(rows, (r) => Math.abs(val(r))) || 1;
+    const x = d3.scaleLinear().domain([-ext, ext]).range([nameW, W - valW]).nice();
+    const svg = d3.select(box).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Wochenveränderung aller offenen Positionen');
+    // Balken mit 4px gerundetem Ende, gerade an der Nulllinie
+    const bar = (r) => {
+      const v = val(r), x0 = x(0), x1 = x(v), w = Math.abs(x1 - x0);
+      if (w < 0.5) return '';
+      const rr = Math.min(4, w, BAR / 2), y0 = 0, y1 = BAR;
+      return v >= 0
+        ? `M${x0},${y0}H${x1 - rr}Q${x1},${y0} ${x1},${y0 + rr}V${y1 - rr}Q${x1},${y1} ${x1 - rr},${y1}H${x0}Z`
+        : `M${x0},${y0}H${x1 + rr}Q${x1},${y0} ${x1},${y0 + rr}V${y1 - rr}Q${x1},${y1} ${x1 + rr},${y1}H${x0}Z`;
+    };
+    const g = svg.selectAll('g.r').data(rows).join('g').attr('class', 'r').attr('transform', (_, i) => `translate(0,${4 + i * (BAR + GAP)})`);
+    g.append('rect').attr('x', 0).attr('y', -GAP / 2).attr('width', W).attr('height', BAR + GAP).attr('fill', 'transparent').attr('class', 'hit');
+    g.append('text').attr('x', 0).attr('y', BAR / 2).attr('dy', '0.35em').attr('font-size', 13).attr('font-weight', 500).attr('fill', 'var(--ink)')
+      .text((r) => r.name).each(function () {
+        const t = d3.select(this); let s = t.text();
+        while (this.getComputedTextLength() > nameW - 12 && s.length > 3) { s = s.slice(0, -1); t.text(s + '…'); }
+      });
+    g.append('path').attr('d', bar).attr('fill', (r) => (val(r) >= 0 ? 'var(--up-bar)' : 'var(--down-bar)'));
+    g.append('text').attr('x', W).attr('y', BAR / 2).attr('dy', '0.35em').attr('text-anchor', 'end').attr('font-size', 13).attr('font-weight', 600)
+      .attr('fill', (r) => (val(r) > 0 ? 'var(--up)' : val(r) < 0 ? 'var(--down)' : 'var(--ink-2)')).text((r) => fmt(val(r)));
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H).attr('stroke', 'var(--axis)');
+    const t = tip(box);
+    g.on('pointermove', (e, r) => {
+      const [mx, my] = d3.pointer(e, box);
+      t.innerHTML = '';
+      const d = document.createElement('div'); d.className = 'd'; d.textContent = r.name; t.append(d);
+      [['Kurs jetzt', eurF.format(r.price)], ['Wochenschluss', eurF.format(r.prev_price)], ['Veränderung', pct.format(r.change)], ['In Euro', seur.format(r.change_eur)]].forEach(([k, v]) => {
+        const row = document.createElement('div'); row.className = 'r';
+        const s = document.createElement('span'); s.textContent = k; const b = document.createElement('b'); b.textContent = v;
+        row.append(s, b); t.append(row);
+      });
+      placeTip(box, t, mx, my);
+    }).on('pointerleave', () => { t.hidden = true; });
+  });
 
   // Assetklassen-Tabelle
   draw('klassentab', ['klassen'], (body, rows) => {

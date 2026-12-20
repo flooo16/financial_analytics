@@ -23,6 +23,7 @@
 .cp-tabs { min-width: 0; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-3); overflow-x: auto; scrollbar-width: none; }
 .cp-tabs button { border: 0; background: none; color: var(--ink-2); font-size: var(--fs-body); font-weight: 500; padding: 6px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
 .cp-tabs button:hover { color: var(--ink); }
+.cp-tabs .cp-sm { display: none; }
 .cp-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 
 .cp-live { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2); font-size: var(--fs-tiny); font-weight: 500; }
@@ -68,6 +69,8 @@
 .cp-chip:has(b.neg) { background: var(--down-soft); }
 .cp-chip:has(b.pos) .k, .cp-chip:has(b.neg) .k { color: inherit; opacity: .8; }
 .cp-chip:has(b.pos) { color: var(--up); }
+.cp-chip.neutral, .cp-chip.neutral:has(b.pos), .cp-chip.neutral:has(b.neg) { background: var(--surface-3); color: inherit; }
+.cp-chip.neutral b { color: var(--ink); }
 .cp-chip:has(b.neg) { color: var(--down); }
 
 /* Bedienelemente */
@@ -96,6 +99,8 @@
 /* ---------- Diagramme ---------- */
 .cp-chart { position: relative; min-height: 300px; }
 .cp-chart.small { min-height: 230px; }
+.cp-chart.cp-bars { min-height: 0; }
+.cp-chart.cp-bars g.r:hover .hit { fill: var(--surface-2); }
 .cp-chart svg { display: block; overflow: visible; }
 .cp-chart svg text, .cp-donut svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .cp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--fs-tiny); color: var(--ink-2); margin-bottom: 10px; }
@@ -195,6 +200,8 @@
   .cp-live::before { position: absolute; left: 10px; top: 50%; margin-top: -3px; }
   .cp-tabs { display: flex; width: 100%; justify-self: stretch; }
   .cp-tabs button { flex: 1; padding: 6px 8px; font-size: var(--fs-small); }
+  .cp-tabs .cp-lg { display: none; }
+  .cp-tabs .cp-sm { display: inline; }
 }
 @media (max-width: 400px) {
   .cp-brand-name { display: none; }
