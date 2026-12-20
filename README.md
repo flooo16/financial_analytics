@@ -26,7 +26,14 @@ Die Daten liegen in `data/` und sind per `.gitignore` vom Repository ausgeschlos
 
 Das Backend rechnet neu, sobald sich eine der Dateien ändert. Ein Neuladen der Seite genügt.
 
-**Neue Transaktionen:** Den neuen Export als `data/transaktionen.csv` ablegen. Er braucht dieselben Spalten. Ein neues Wertpapier braucht außerdem einen Eintrag in `wertpapiere.json`.
+**Neue Transaktionen:** Den Transaktionsexport aus der Trade-Republic-App (immer die ganze Historie) mit dem Import-Skript einspielen:
+
+```bash
+.venv/bin/python -m backend.import_transaktionen ~/Downloads/Transaktionsexport.csv --dry-run   # erst prüfen
+.venv/bin/python -m backend.import_transaktionen ~/Downloads/Transaktionsexport.csv             # dann einspielen
+```
+
+Das Skript bringt den Export ins Dashboard-Format, zeigt die neuen Buchungen und sichert die bisherige Datei als `transaktionen.vor-import-<Zeitstempel>.csv`. IBANs, Gegenparteien und Verwendungszwecke übernimmt es nicht; Kontobewegungen ohne Wertpapier bleiben ohne Namen. Fehlen im Export bisherige Buchungen, bricht es ab (`--force` übernimmt trotzdem). Ein neues Wertpapier meldet es; es braucht dann einen Eintrag in `wertpapiere.json` und danach `update_kurse`.
 
 **Neue Kurse:**
 
@@ -70,6 +77,7 @@ backend/
                     Positionen, Kennzahlen, Top/Flop, Aufteilung, Buchungen, Erträge
   api.py            FastAPI: /api/data (alles), /api/data/{name}, /api/live, statisches Frontend
   live.py           Live-Kurse (Yahoo, Kraken) mit Cache und Ersatzquellen
+  import_transaktionen.py  Trade-Republic-Export einspielen
   update_kurse.py   neue Wochenkurse von Yahoo Finance
 frontend/
   index.html        drei Tabs: Übersicht, Investments, Erträge & Kosten
