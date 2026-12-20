@@ -121,7 +121,7 @@
       .on('pointermove', (ev) => {
         const [mx] = d3.pointer(ev); const i = bis(xs, x.invert(mx)); const r = rows[i]; const cx = x(xs[i]);
         rule.attr('x1', cx).attr('x2', cx).attr('opacity', 1);
-        tipRows(t, 'Woche ab ' + dfmt(r.week), series.filter((s) => s.get(r) != null && isFinite(s.get(r))).map((s) => [s.color, s.name, (s.fmt || yfmt)(s.get(r))]));
+        tipRows(t, r.live ? 'Aktuell (' + dfmt(r.week) + ')' : 'Woche ab ' + dfmt(r.week), series.filter((s) => s.get(r) != null && isFinite(s.get(r))).map((s) => [s.color, s.name, (s.fmt || yfmt)(s.get(r))]));
         const k = box.clientWidth / W;
         placeTip(box, t, cx * k, off + y(series[0].get(r) ?? 0) * k);
       })
@@ -180,7 +180,24 @@
 
   // Satz unter dem Titel
   draw('t_since', ['kennzahlen'], (el, k) => put(el, dfmt(k[0].since)), true);
-  draw('t_asof', ['kennzahlen'], (el, k) => put(el, dfmt(k[0].asof)), true);
+  // Stand der Kurse: mit Live-Kursen der letzte Börsenkurs (Datum und Uhrzeit), sonst das Datum der Wochenzeile
+  const LIVE_FRESH_MIN = 20;
+  const dtfmt = (iso) => new Date(iso).toLocaleString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const tfmt = (iso) => new Date(iso).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+  draw('t_asof', ['kennzahlen', 'live'], (el, k, lv) => put(el, lv.aktiv && lv.boerse_stand ? dtfmt(lv.boerse_stand) : dfmt(k[0].asof)), true);
+  draw('t_live', ['live'], (el, lv) => {
+    el.classList.remove('on', 'off', 'warn');
+    el.title = lv.fehler || '';
+    if (!lv.aktiv) {
+      el.textContent = lv.fehler ? 'Live-Kurse nicht verfügbar · Wochenkurse' : 'Wochenkurse';
+      if (lv.fehler) el.classList.add('warn');
+      return;
+    }
+    const age = (Date.now() - Date.parse(lv.boerse_stand)) / 60000;
+    if (lv.veraltet) { el.textContent = 'Live-Abruf gestört · Stand ' + tfmt(lv.abruf); el.classList.add('warn'); }
+    else if (age <= LIVE_FRESH_MIN) { el.textContent = 'live · aktualisiert ' + tfmt(lv.abruf); el.classList.add('on'); }
+    else { el.textContent = 'Börse geschlossen · Krypto live'; el.classList.add('off'); }
+  }, true);
   draw('t_twr', ['zeitraeume'], (el, zr) => { const z = zr.find((r) => r.period === 'Max'); put(el, pct.format(z.twr)); }, true);
 
   // Vergleichs-Auswahl

@@ -41,21 +41,42 @@ window.dash = (() => {
     el.textContent = status === 'error' ? message : '';
   };
 
+  // Alle POLL_MS neu laden, solange die Seite sichtbar ist; der Server holt höchstens
+  // einmal pro Minute neue Kurse. Gezeichnet wird nur, wenn sich die Daten geändert haben.
+  const POLL_MS = 60_000;
+  let lastText = '';
+  let pollT;
+
   async function load() {
+    clearTimeout(pollT);
     try {
       const res = await fetch('/api/data', { cache: 'no-store' });
-      const body = await res.json().catch(() => ({}));
+      const text = await res.text();
+      let body = {};
+      try { body = JSON.parse(text); } catch { /* keine JSON-Antwort */ }
       if (!res.ok) throw new Error(body.detail || `Server antwortet mit ${res.status}`);
+      const changed = text !== lastText || status !== 'ok';
+      lastText = text;
       data = body;
       status = 'ok';
       message = '';
+      if (changed) { showStatus(); renderAll(); }
     } catch (e) {
-      status = 'error';
-      message = 'Daten konnten nicht geladen werden: ' + e.message;
+      if (status === 'ok') {
+        // Daten sind schon da: stehen lassen und nur den Hinweis zeigen
+        console.warn('Aktualisierung fehlgeschlagen', e);
+      } else {
+        status = 'error';
+        message = 'Daten konnten nicht geladen werden: ' + e.message;
+        showStatus();
+        renderAll();
+      }
     }
-    showStatus();
-    renderAll();
+    pollT = setTimeout(() => { if (document.visibilityState === 'visible') load(); else pollT = null; }, POLL_MS);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !pollT) load();
+  });
 
   let lastW = window.innerWidth;
   let resizeT;

@@ -12,7 +12,7 @@
   <header class="cp-head" id="kopf">
     <div>
       <h1>financial analytics</h1>
-      <p class="cp-take">Seit <b data-draw="t_since" data-source="kennzahlen" data-field="since">—</b> hat dein Depot zeitgewichtet <b data-draw="t_twr" data-source="zeitraeume" data-field="twr" data-where="period=Max">—</b> erzielt. Kurse vom <b data-draw="t_asof" data-source="kennzahlen" data-field="asof">—</b>.</p>
+      <p class="cp-take">Seit <b data-draw="t_since" data-source="kennzahlen" data-field="since">—</b> hat dein Depot zeitgewichtet <b data-draw="t_twr" data-source="zeitraeume" data-field="twr" data-where="period=Max">—</b> erzielt. Kurse vom <b data-draw="t_asof" data-source="kennzahlen live" data-field="asof">—</b> <span class="cp-live" data-draw="t_live" data-source="live"></span></p>
     </div>
   </header>
 
@@ -93,7 +93,7 @@
           <li><span class="nm">Verrechnungskonto <span class="cp-sub">Saldo aller Buchungen</span></span><b data-draw="konto_cash" data-source="kennzahlen" data-field="cash">—</b></li>
         </ul>
         <h2>Holdings</h2>
-        <p class="cp-note">Veränderung gegenüber dem Vorwochenkurs, in Euro.</p>
+        <p class="cp-note">Veränderung gegenüber dem letzten Wochenschlusskurs, in Euro.</p>
         <div class="cp-grid">
           <div><h3>Top-Performer</h3><ul class="cp-list" data-draw="top" data-source="performer"></ul></div>
           <div><h3>Flop-Performer</h3><ul class="cp-list" data-draw="flop" data-source="performer"></ul></div>
@@ -254,7 +254,8 @@
   <section class="cp-defs" id="methode">
     <div><b>TWROR</b> (zeitgewichtete Rendite) verkettet die Wochenrenditen. Käufe und Verkäufe ändern sie nicht, deshalb taugt sie für den Vergleich mit einem Index.</div>
     <div><b>IZF</b> (interner Zinsfuß) ist die jährliche Verzinsung deines tatsächlich eingesetzten Geldes mit dem Zeitpunkt jeder Buchung. Bei sehr kurzen Zeiträumen wird er nicht angezeigt.</div>
-    <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Bewertung mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
+    <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Verlauf mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
+    <div><b>Aktueller Wert</b>: mit Live-Kursen (Yahoo Finance, Solana über Kraken), jede Minute neu geladen. Sie sind nicht garantiert in Echtzeit, und der Kurs bei Trade Republic (Lang &amp; Schwarz) kann abweichen, vor allem außerhalb der Xetra-Handelszeit. Im Diagramm ist der aktuelle Stand der letzte Punkt.</div>
   </section>
 </div>
 

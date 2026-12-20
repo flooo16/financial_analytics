@@ -21,6 +21,16 @@ def num(x) -> float:
     return 0.0 if math.isnan(v) else v
 
 
+def div(a: float, b: float) -> float:
+    """Division wie in JavaScript: durch 0 ergibt ±Unendlich bzw. NaN statt eines Fehlers.
+    (Die API gibt solche Werte als null aus, die Seite zeigt dann „–“.)"""
+    if b == 0:
+        if a == 0 or math.isnan(a):
+            return math.nan
+        return math.copysign(math.inf, a) * (math.copysign(1, b))
+    return a / b
+
+
 def to_date(s: str) -> date:
     return date.fromisoformat(s[:10])
 
