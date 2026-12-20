@@ -19,7 +19,12 @@
   // Steuerung
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-param]');
-    if (b) { dash.setParams({ [b.dataset.param]: b.dataset.val }); return; }
+    if (b) {
+      // Neuer Bereich: oben anfangen statt mitten auf der Seite
+      if (b.dataset.param === 'tab' && b.dataset.val !== dash.params().tab) window.scrollTo({ top: 0 });
+      dash.setParams({ [b.dataset.param]: b.dataset.val });
+      return;
+    }
     if (e.target.closest('[data-close]')) { dash.setParams({ pos: '-' }); return; }
     const s = e.target.closest('button[data-sort]');
     if (s) { const k = s.dataset.sort; sortSt = { k, dir: sortSt.k === k ? -sortSt.dir : (k === 'name' ? 1 : -1) }; dash.draw('postab'); return; }
@@ -85,14 +90,14 @@
     const ticks = y.ticks(5);
     const ml = Math.ceil(measure(svg, ticks.map(yfmt))) + 10;
     const x = d3.scaleUtc(d3.extent(xs), [ml, W - 8]);
-    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - 8).attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).attr('stroke', 'var(--cds-chart-grid)');
-    if (opts.zero) svg.append('line').attr('x1', ml).attr('x2', W - 8).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--cds-chart-reference)');
-    svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 12).attr('fill', 'var(--color-fg-muted)').text(yfmt);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - 8).attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).attr('stroke', 'var(--grid)');
+    if (opts.zero) svg.append('line').attr('x1', ml).attr('x2', W - 8).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--reference)');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 12).attr('fill', 'var(--ink-3)').text(yfmt);
     const span = (xs[xs.length - 1] - xs[0]) / 864e5;
     const xt = x.ticks(Math.max(2, Math.min(6, Math.floor((W - ml) / 90))));
     const xf = span > 200 ? (d) => d.toLocaleDateString('de-AT', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : (d) => d.toLocaleDateString('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    svg.append('g').selectAll('text').data(xt).join('text').attr('x', (d) => x(d)).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', 'var(--color-fg-muted)').text(xf);
-    if (opts.ref != null) svg.append('line').attr('x1', ml).attr('x2', W - 8).attr('y1', y(opts.ref)).attr('y2', y(opts.ref)).attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '5 4');
+    svg.append('g').selectAll('text').data(xt).join('text').attr('x', (d) => x(d)).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', 'var(--ink-3)').text(xf);
+    if (opts.ref != null) svg.append('line').attr('x1', ml).attr('x2', W - 8).attr('y1', y(opts.ref)).attr('y2', y(opts.ref)).attr('stroke', 'var(--reference)').attr('stroke-dasharray', '5 4');
     series.forEach((s, si) => {
       const ok = (r) => s.get(r) != null && isFinite(s.get(r));
       if (s.area) {
@@ -105,27 +110,29 @@
       const p = svg.append('path').attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', s.width || 2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round').attr('d', line(rows));
       if (s.dashed) p.attr('stroke-dasharray', '5 4');
       const li = rows.length - 1;
-      if (ok(rows[li])) svg.append('circle').attr('cx', x(xs[li])).attr('cy', y(s.get(rows[li]))).attr('r', 3.5).attr('fill', s.color);
+      if (ok(rows[li])) svg.append('circle').attr('cx', x(xs[li])).attr('cy', y(s.get(rows[li]))).attr('r', 4).attr('fill', s.color).attr('stroke', 'var(--surface)').attr('stroke-width', 2);
     });
     (opts.marks || []).forEach((m) => {
       const t = new Date(m.week + 'T00:00:00Z');
       if (t < xs[0] || t > xs[xs.length - 1]) return;
       const i = d3.bisector((d) => d).center(xs, t);
-      svg.append('circle').attr('cx', x(xs[i])).attr('cy', y(series[0].get(rows[i]))).attr('r', 4.5).attr('fill', m.color).attr('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
+      svg.append('circle').attr('cx', x(xs[i])).attr('cy', y(series[0].get(rows[i]))).attr('r', 4.5).attr('fill', m.color).attr('stroke', 'var(--surface)').attr('stroke-width', 2);
     });
     const t = tip(box);
     const off = svg.node().offsetTop;
-    const rule = svg.append('line').attr('y1', 8).attr('y2', H - 24).attr('stroke', 'var(--cds-chart-axis)').attr('opacity', 0);
+    const rule = svg.append('line').attr('y1', 8).attr('y2', H - 24).attr('stroke', 'var(--axis)').attr('opacity', 0);
+    const hov = svg.append('circle').attr('r', 4.5).attr('fill', series[0].color).attr('stroke', 'var(--surface)').attr('stroke-width', 2).attr('opacity', 0);
     const bis = d3.bisector((d) => d).center;
     svg.append('rect').attr('x', ml).attr('y', 0).attr('width', W - 8 - ml).attr('height', H).attr('fill', 'transparent')
       .on('pointermove', (ev) => {
         const [mx] = d3.pointer(ev); const i = bis(xs, x.invert(mx)); const r = rows[i]; const cx = x(xs[i]);
         rule.attr('x1', cx).attr('x2', cx).attr('opacity', 1);
+        const v0 = series[0].get(r); if (v0 != null && isFinite(v0)) hov.attr('cx', cx).attr('cy', y(v0)).attr('opacity', 1); else hov.attr('opacity', 0);
         tipRows(t, r.live ? 'Aktuell (' + dfmt(r.week) + ')' : 'Woche ab ' + dfmt(r.week), series.filter((s) => s.get(r) != null && isFinite(s.get(r))).map((s) => [s.color, s.name, (s.fmt || yfmt)(s.get(r))]));
         const k = box.clientWidth / W;
         placeTip(box, t, cx * k, off + y(series[0].get(r) ?? 0) * k);
       })
-      .on('pointerleave', () => { t.hidden = true; rule.attr('opacity', 0); });
+      .on('pointerleave', () => { t.hidden = true; rule.attr('opacity', 0); hov.attr('opacity', 0); });
   }
 
   // Haupt-Diagramm: Vermögen (€) oder Rendite (%), je Anlageklasse
@@ -140,7 +147,7 @@
     const bm = wp.find((w) => w.isin === 'BM_' + bmId);
     const rows = verlauf.filter((r) => r.week >= z.from);
     if (rows.length < 2) return;
-    const c0 = dash.colors[0], c1 = dash.colors[1], muted = 'var(--cds-chart-muted)';
+    const c0 = dash.colors[0], c1 = dash.colors[1], muted = 'var(--muted-series)';
     if (p.ansicht === 'rend') {
       const b0 = per === 'Max' ? 0 : rows[0]['twr' + sfx];
       const r0 = per === 'Max' ? 0 : (bm ? rows[0]['ret_' + bmId] : 0);
@@ -222,11 +229,11 @@
     const dim = dash.params().dim || 'Klasse';
     const d = rows.filter((r) => r.dim === dim);
     const total = d.reduce((s, r) => s + r.value, 0);
-    const S = 240, R = 112, r0 = 74;
+    const S = 240, R = 112, r0 = 86;
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${S} ${S}`);
     const g = svg.append('g').attr('transform', `translate(${S / 2},${S / 2})`);
-    const arcs = d3.pie().sort(null).value((r) => r.value).padAngle(0.012)(d);
-    const arc = d3.arc().innerRadius(r0).outerRadius(R).cornerRadius(3);
+    const arcs = d3.pie().sort(null).value((r) => r.value).padAngle(0.02)(d);
+    const arc = d3.arc().innerRadius(r0).outerRadius(R).cornerRadius(4);
     const t = tip(box);
     g.selectAll('path').data(arcs).join('path').attr('d', arc).attr('fill', (a, i) => dash.colors[i % dash.colors.length])
       .on('pointermove', (ev, a) => {
@@ -234,8 +241,9 @@
         const [mx, my] = d3.pointer(ev, box); placeTip(box, t, mx, my);
       })
       .on('pointerleave', () => { t.hidden = true; });
-    g.append('text').attr('text-anchor', 'middle').attr('y', -4).attr('font-size', 12).attr('fill', 'var(--color-fg-muted)').text('Depotwert');
-    g.append('text').attr('text-anchor', 'middle').attr('y', 18).attr('font-size', 18).attr('font-weight', 600).attr('fill', 'var(--color-fg)').text(eur0.format(total));
+    g.append('text').attr('text-anchor', 'middle').attr('y', -4).attr('font-size', 12).attr('fill', 'var(--ink-3)').text('Depotwert');
+    g.selectAll('text').filter((_, i) => i === 0).attr('font-weight', 500);
+    g.append('text').attr('text-anchor', 'middle').attr('y', 20).attr('font-size', 22).attr('font-weight', 600).attr('letter-spacing', '-0.02em').attr('fill', 'var(--ink)').text(eur0.format(total));
   });
   draw('aufteilungtab', ['aufteilung'], (body, rows) => {
     const dim = dash.params().dim || 'Klasse';
@@ -316,7 +324,7 @@
     if (pts.length < 2) return;
     const marks = bu.filter((b) => b.isin === r.isin && (b.type === 'BUY' || b.type === 'SELL')).map((b) => ({ week: b.date, color: b.type === 'BUY' ? dash.colors[2] : dash.colors[3] }));
     const items = [[dash.colors[0], 'Kurs in Euro'], [dash.colors[2], 'Kauf', 'dot'], [dash.colors[3], 'Verkauf', 'dot']];
-    if (r.avg_price != null) items.push(['var(--cds-chart-reference)', 'Ø Kaufkurs', 'dash']);
+    if (r.avg_price != null) items.push(['var(--reference)', 'Ø Kaufkurs', 'dash']);
     legend(box, items);
     lineChart(box, pts, [{ name: 'Kurs', color: dash.colors[0], get: (x) => x[r.isin], area: true }], (v) => eurF.format(v), { height: 220, ref: r.avg_price, marks });
   });
@@ -360,14 +368,25 @@
     const ticks = y.ticks(4);
     const ml = Math.ceil(measure(svg, ticks.map((v) => eur0.format(v)))) + 10;
     const x = d3.scaleBand(rows.map((r) => r.month), [ml, W - 4]).padding(0.25);
-    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - 4).attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).attr('stroke', 'var(--cds-chart-grid)');
-    svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 12).attr('fill', 'var(--color-fg-muted)').text((v) => eur0.format(v));
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - 4).attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).attr('stroke', 'var(--grid)');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 12).attr('fill', 'var(--ink-3)').text((v) => eur0.format(v));
     const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - ml) / 56))));
-    svg.append('g').selectAll('text').data(rows.filter((r, i) => i % every === 0)).join('text').attr('x', (r) => x(r.month) + x.bandwidth() / 2).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', 'var(--color-fg-muted)').text((r) => mfmt(r.month));
-    const bw = Math.min(32, x.bandwidth()), off = (x.bandwidth() - bw) / 2;
+    svg.append('g').selectAll('text').data(rows.filter((r, i) => i % every === 0)).join('text').attr('x', (r) => x(r.month) + x.bandwidth() / 2).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', 'var(--ink-3)').text((r) => mfmt(r.month));
+    const bw = Math.min(24, x.bandwidth()), off = (x.bandwidth() - bw) / 2;
+    // Säule mit 4px gerundetem oberem Ende und gerader Unterkante
+    const col = (x0, y0, w, h, round) => {
+      if (h <= 0) return '';
+      const rr = round ? Math.min(4, w / 2, h) : 0;
+      return `M${x0},${y0 + h}V${y0 + rr}Q${x0},${y0} ${x0 + rr},${y0}H${x0 + w - rr}Q${x0 + w},${y0} ${x0 + w},${y0 + rr}V${y0 + h}Z`;
+    };
+    const GAP = 2;
     const g = svg.append('g').selectAll('g').data(rows).join('g');
-    g.append('rect').attr('x', (r) => x(r.month) + off).attr('width', bw).attr('y', (r) => y(r.interest)).attr('height', (r) => y(0) - y(r.interest)).attr('fill', c2).attr('rx', 2);
-    g.append('rect').attr('x', (r) => x(r.month) + off).attr('width', bw).attr('y', (r) => y(r.total)).attr('height', (r) => y(r.interest) - y(r.total)).attr('fill', c1).attr('rx', 2);
+    g.append('path').attr('fill', c2).attr('d', (r) => col(x(r.month) + off, y(r.interest), bw, y(0) - y(r.interest), r.dividends <= 0));
+    g.append('path').attr('fill', c1).attr('d', (r) => {
+      const h = y(r.interest) - y(r.total) - (r.interest > 0 ? GAP : 0);
+      return col(x(r.month) + off, y(r.total), bw, h, true);
+    });
+    svg.append('line').attr('x1', ml).attr('x2', W - 4).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--axis)');
     const t = tip(box); const so = svg.node().offsetTop;
     g.append('rect').attr('x', (r) => x(r.month)).attr('width', x.bandwidth()).attr('y', 0).attr('height', H - 24).attr('fill', 'transparent')
       .on('pointermove', (ev, r) => {
