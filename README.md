@@ -2,7 +2,6 @@
 
 Web-Dashboard für das Trade-Republic-Depot: Vermögensverlauf, Rendite (TWROR und IZF) im Vergleich zu einem ETF, Positionen, verkaufte Positionen, Dividenden, Zinsen, Steuern und Gebühren.
 
-Übernommen aus einem Claude-Artefakt (dort „Mein Copilot“). Die Rechenschritte sind 1:1 von JavaScript nach Python portiert und liefern auf denselben Daten dieselben Werte.
 
 ## Start
 
