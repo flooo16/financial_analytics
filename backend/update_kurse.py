@@ -8,6 +8,7 @@ Regeln (wie bisher im Artefakt):
 - Eine Zeile je Woche, beschriftet mit dem Montag der Woche. Die laufende Woche trägt
   das Datum des letzten Handelstags; beim nächsten Lauf wird sie ersetzt.
 - Wochen ohne Kurs übernehmen den letzten bekannten Kurs.
+- Neue Ticker (Spalte noch leer) bekommen ihre Historie ab dem ersten Kauf nachgetragen.
 - Fehlt bei Yahoo für einen Handelstag der letzten Woche der Tagesschlusskurs (kommt bei
   Xetra-ETFs oft einen Tag zu spät), wird der letzte Minutenkurs dieses Tages genommen.
 - Prime All-World (WEBJ.DE) kommt, wenn dort kein Kurs vorliegt, aus der Euro-Notierung
@@ -21,7 +22,7 @@ import csv
 from datetime import date, timedelta
 from pathlib import Path
 
-from .loader import DATA_DIR, KURSE, load_wertpapiere
+from .loader import DATA_DIR, KURSE, TRANSAKTIONEN, load_wertpapiere
 
 FX = ["EURUSD=X", "GBPEUR=X"]
 FALLBACK_EUR = {"WEBJ.DE": "WEBG.DE"}  # Ticker → Euro-Notierung als Ersatz (Ziel in USD)
@@ -120,19 +121,59 @@ def weekly_rows(close, columns: list[str], today: date | None = None) -> list[di
     return out
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dry-run", action="store_true", help="nur anzeigen, nichts schreiben")
-    ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
-    args = ap.parse_args()
+def first_trades(data_dir: Path, wertpapiere: list[dict]) -> dict[str, date]:
+    """Erster Kauf je Ticker laut transaktionen.csv."""
+    path = data_dir / TRANSAKTIONEN
+    if not path.exists():
+        return {}
+    ticker = {w["isin"]: w["ticker"] for w in wertpapiere if w.get("ticker")}
+    out: dict[str, date] = {}
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        for t in csv.DictReader(f):
+            tk = ticker.get(t.get("isin", ""))
+            if tk and t.get("category") == "TRADING":
+                d = date.fromisoformat(t["date"])
+                out[tk] = min(out.get(tk, d), d)
+    return out
 
-    path = args.data_dir / KURSE
+
+def backfill(rows: list[dict], tickers: list[str], since: dict[str, date], fetch=None) -> list[str]:
+    """Wochenkurse neuer Ticker in bestehende Zeilen nachtragen, ab dem ersten Kauf (eine
+    Woche Vorlauf). Ändert `rows`; gibt die nachgetragenen Ticker zurück."""
+    fetch = fetch or fetch_daily
+    todo = [t for t in tickers if any(not r.get(t) for r in rows)]
+    if not todo or not rows:
+        return []
+    first_row = date.fromisoformat(rows[0]["week"])
+    start = min(monday(since.get(t, first_row)) for t in todo) - timedelta(days=7)
+    close = fetch(todo, start)
+    by_week = {monday(date.fromisoformat(rec["week"])): rec for rec in weekly_rows(close, todo)}
+    done = []
+    for t in todo:
+        begin = monday(since.get(t, first_row)) - timedelta(days=7)
+        prev = ""
+        for r in rows:
+            wk = monday(date.fromisoformat(r["week"]))
+            if wk < begin or r.get(t):
+                prev = r.get(t) or prev
+                continue
+            v = by_week.get(wk, {}).get(t)
+            r[t] = fmt(v) if v is not None else prev  # Woche ohne Kurs: fortschreiben
+            prev = r[t]
+        if any(r.get(t) for r in rows):
+            done.append(t)
+    return done
+
+
+def update(data_dir: Path = DATA_DIR, dry_run: bool = False) -> None:
+    path = data_dir / KURSE
     with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         header = list(reader.fieldnames or ["week"])
         rows = list(reader)
 
-    tickers = list(dict.fromkeys(w["ticker"] for w in load_wertpapiere(args.data_dir)))
+    wertpapiere = load_wertpapiere(data_dir)
+    tickers = list(dict.fromkeys(w["ticker"] for w in wertpapiere if w.get("ticker")))  # Derivate ohne Ticker
     for t in tickers + FX:
         if t not in header:
             header.append(t)
@@ -142,6 +183,12 @@ def main() -> None:
     last = date.fromisoformat(rows[-1]["week"]) if rows else date(2024, 9, 2)
     start = monday(last) - timedelta(days=7)
     keep = [r for r in rows if date.fromisoformat(r["week"]) < start]
+
+    # Neue Ticker (Spalte leer): Historie ab dem ersten Kauf nachtragen
+    new_cols = [t for t in tickers if keep and all(not r.get(t) for r in keep)]
+    if new_cols:
+        filled_new = backfill(keep, new_cols, first_trades(data_dir, wertpapiere))
+        print(f"Historie nachgetragen: {', '.join(filled_new) or '—'}")
 
     cols = wanted + list(FALLBACK_EUR.values())
     close = fetch_daily(cols, start)
@@ -168,16 +215,26 @@ def main() -> None:
     print(f"Behalten: {len(keep)} Wochen, neu geholt: {len(new_rows)} Wochen ab {start}.")
     for r in new_rows:
         print("  ", r["week"], " ".join(f"{t}={r[t]}" for t in wanted[:4]), "…")
-    if args.dry_run:
+    if dry_run:
         print("Probelauf: nichts geschrieben.")
         return
 
-    with path.open("w", newline="", encoding="utf-8") as f:
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=header, lineterminator="\r\n")
         w.writeheader()
         for r in keep + new_rows:
             w.writerow({c: r.get(c, "") for c in header})
+    tmp.replace(path)
     print(f"Geschrieben: {path}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dry-run", action="store_true", help="nur anzeigen, nichts schreiben")
+    ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    args = ap.parse_args()
+    update(args.data_dir, args.dry_run)
 
 
 if __name__ == "__main__":

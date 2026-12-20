@@ -33,7 +33,7 @@ _lock = Lock()
 
 
 def _live_tickers(wertpapiere: list[dict]) -> list[str]:
-    return list(dict.fromkeys(w["ticker"] for w in wertpapiere))
+    return list(dict.fromkeys(w["ticker"] for w in wertpapiere if w.get("ticker")))  # Derivate ohne Ticker
 
 
 def datasets(with_live: bool = True) -> dict:

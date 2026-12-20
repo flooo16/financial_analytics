@@ -47,6 +47,12 @@ def no_network(monkeypatch):
     monkeypatch.setattr(live, "fetch_yahoo", blocked)
     monkeypatch.setattr(live, "fetch_kraken", blocked)
 
+    from backend import update_kurse, wertpapier_suche
+    for name in ("yahoo_candidates", "openfigi_candidates", "probe"):
+        monkeypatch.setattr(wertpapier_suche, name, blocked)
+    monkeypatch.setattr(update_kurse, "fetch_daily", blocked)
+    monkeypatch.setattr(update_kurse, "fetch_intraday", blocked)
+
 
 @pytest.fixture
 def data_dir(tmp_path: Path) -> Path:

@@ -12,7 +12,10 @@ Was passiert:
 - Der Export muss alle bisherigen Buchungen enthalten (Trade Republic exportiert die ganze
   Historie). Fehlen welche, bricht der Import ab, außer mit --force.
 - Die bisherige Datei wird vorher als transaktionen.vor-import-<Zeitstempel>.csv gesichert.
-- Am Ende steht, was neu ist, und welche Wertpapiere noch in wertpapiere.json fehlen.
+- Neue Wertpapiere werden automatisch erkannt: Ticker und Stammdaten kommen aus der
+  Yahoo-Suche und OpenFIGI (nur die ISIN wird abgefragt), der Eintrag landet in
+  wertpapiere.json (vorher gesichert), danach holt update_kurse die Kurse ab dem ersten
+  Kauf. Mit --no-lookup bleibt es bei einer Meldung.
 """
 
 from __future__ import annotations
@@ -92,7 +95,8 @@ def describe(r: dict) -> str:
     return f"{r['date']}  {r['type']:<32} {what[:30]:<30} {amount:>12}"
 
 
-def run(export: Path, data_dir: Path, dry_run: bool = False, force: bool = False, out=sys.stdout) -> dict:
+def run(export: Path, data_dir: Path, dry_run: bool = False, force: bool = False, out=sys.stdout,
+        lookup: bool = True, resolver=None, kurs_update=None) -> dict:
     rows, fields = read_csv(export)
     new = convert(rows, fields)
     target = data_dir / TRANSAKTIONEN
@@ -113,23 +117,43 @@ def run(export: Path, data_dir: Path, dry_run: bool = False, force: bool = False
             raise ImportError_("Abgebrochen, nichts geschrieben. Ist es der vollständige Export? "
                                "Mit --force trotzdem übernehmen.")
 
-    known = {w["isin"] for w in json.loads((data_dir / WERTPAPIERE).read_text(encoding="utf-8"))}
+    wp_path = data_dir / WERTPAPIERE
+    wertpapiere = json.loads(wp_path.read_text(encoding="utf-8"))
+    known = {w["isin"] for w in wertpapiere}
     unknown = sorted({(r["isin"], r["name"]) for r in new if r["isin"] and r["isin"] not in known})
-    if unknown:
+    entries: list[dict] = []
+    if unknown and lookup:
+        from .wertpapier_suche import resolve
+        resolver = resolver or resolve
+        klasse = {r["isin"]: r["asset_class"] for r in new if r["isin"]}
+        print("\nNeue Wertpapiere, automatisch gesucht:", file=out)
+        for isin, name in unknown:
+            e = resolver(isin, name, klasse.get(isin, ""))
+            entries.append(e)
+            if e.get("ticker"):
+                print(f"  {isin}  {e['short']:<24} → {e['ticker']} ({e['ccy']}), {e['kind']}, "
+                      f"{e['region']}, {e['sector']}", file=out)
+            else:
+                print(f"  {isin}  {e['short']:<24} → ohne Kurse: {e.get('hinweis', '')}", file=out)
+        print("  Region und Schwerpunkt lassen sich in wertpapiere.json jederzeit ändern.", file=out)
+    elif unknown:
         print("\nDiese Wertpapiere fehlen in wertpapiere.json (ohne Eintrag keine Kurse und kein Wert):", file=out)
         for isin, name in unknown:
             print(f"  {isin}  {name}", file=out)
 
-    result = {"added": added, "gone": gone, "unknown": unknown, "written": False, "backup": None}
+    result = {"added": added, "gone": gone, "unknown": unknown, "entries": entries, "written": False, "backup": None}
     if dry_run:
         print("\nProbelauf: nichts geschrieben.", file=out)
         return result
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
     if not added and not gone and len(old) == len(new):
         print("\nNichts Neues, Datei bleibt unverändert.", file=out)
+        if entries:
+            _add_entries(data_dir, wertpapiere, entries, stamp, out, kurs_update)
         return result
 
     if target.exists():
-        backup = data_dir / f"transaktionen.vor-import-{datetime.now():%Y%m%d-%H%M%S}.csv"
+        backup = data_dir / f"transaktionen.vor-import-{stamp}.csv"
         shutil.copy2(target, backup)
         result["backup"] = backup
         print(f"\nSicherung: {backup}", file=out)
@@ -141,7 +165,28 @@ def run(export: Path, data_dir: Path, dry_run: bool = False, force: bool = False
     tmp.replace(target)  # erst vollständig schreiben, dann austauschen
     result["written"] = True
     print(f"Geschrieben: {target}", file=out)
+    if entries:
+        _add_entries(data_dir, wertpapiere, entries, stamp, out, kurs_update)
     return result
+
+
+def _add_entries(data_dir: Path, wertpapiere: list[dict], entries: list[dict], stamp: str, out, kurs_update) -> None:
+    """Neue Einträge in wertpapiere.json schreiben (vorher sichern), dann Kurse holen."""
+    path = data_dir / WERTPAPIERE
+    shutil.copy2(path, data_dir / f"wertpapiere.vor-import-{stamp}.json")
+    clean = [{k: v for k, v in e.items() if k != "hinweis"} for e in entries]
+    # vor den Vergleichs-ETFs einfügen, damit die Datei geordnet bleibt
+    pos = next((i for i, w in enumerate(wertpapiere) if w.get("role") == "benchmark"), len(wertpapiere))
+    merged = wertpapiere[:pos] + clean + wertpapiere[pos:]
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(merged, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    print(f"Eingetragen in {path.name}: {', '.join(e['short'] for e in entries)}", file=out)
+    if any(e.get("ticker") for e in entries):
+        print("\nKurse holen …", file=out)
+        if kurs_update is None:
+            from .update_kurse import update as kurs_update
+        kurs_update(data_dir)
 
 
 def main() -> None:
@@ -149,10 +194,11 @@ def main() -> None:
     ap.add_argument("export", type=Path, help="CSV-Export von Trade Republic")
     ap.add_argument("--dry-run", action="store_true", help="nur prüfen und anzeigen, nichts schreiben")
     ap.add_argument("--force", action="store_true", help="auch übernehmen, wenn bisherige Buchungen fehlen")
+    ap.add_argument("--no-lookup", action="store_true", help="neue Wertpapiere nicht automatisch suchen")
     ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
     args = ap.parse_args()
     try:
-        run(args.export.expanduser(), args.data_dir, args.dry_run, args.force)
+        run(args.export.expanduser(), args.data_dir, args.dry_run, args.force, lookup=not args.no_lookup)
     except (ImportError_, FileNotFoundError) as e:
         sys.exit(f"Fehler: {e}")
 
