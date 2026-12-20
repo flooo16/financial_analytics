@@ -33,7 +33,9 @@ Das Backend rechnet neu, sobald sich eine der Dateien ändert. Ein Neuladen der 
 .venv/bin/python -m backend.import_transaktionen ~/Downloads/Transaktionsexport.csv             # dann einspielen
 ```
 
-Das Skript bringt den Export ins Dashboard-Format, zeigt die neuen Buchungen und sichert die bisherige Datei als `transaktionen.vor-import-<Zeitstempel>.csv`. IBANs, Gegenparteien und Verwendungszwecke übernimmt es nicht; Kontobewegungen ohne Wertpapier bleiben ohne Namen. Fehlen im Export bisherige Buchungen, bricht es ab (`--force` übernimmt trotzdem). Ein neues Wertpapier meldet es; es braucht dann einen Eintrag in `wertpapiere.json` und danach `update_kurse`.
+Das Skript bringt den Export ins Dashboard-Format, zeigt die neuen Buchungen und sichert die bisherige Datei als `transaktionen.vor-import-<Zeitstempel>.csv`. IBANs, Gegenparteien und Verwendungszwecke übernimmt es nicht; Kontobewegungen ohne Wertpapier bleiben ohne Namen. Fehlen im Export bisherige Buchungen, bricht es ab (`--force` übernimmt trotzdem).
+
+**Neue Wertpapiere** erkennt der Import automatisch: Er sucht zur ISIN einen Ticker (Yahoo-Suche und OpenFIGI, beide kostenlos; abgefragt wird nur die ISIN), bevorzugt die Euro-Notierung auf Xetra, prüft, dass Yahoo Kurse liefert, und trägt Ticker, Währung, Typ, Region und Schwerpunkt in `wertpapiere.json` ein (vorher gesichert). Danach holt `update_kurse` die Wochenkurse ab dem ersten Kauf; ab dann laufen auch die Live-Kurse mit. Region und Schwerpunkt kommen bei Aktien von Yahoo, bei ETFs aus dem Namen – beides lässt sich in `wertpapiere.json` ändern. Derivate (z. B. Knock-outs) haben keine kostenlosen Kurse und bleiben ohne Ticker. Findet die Suche nichts, meldet der Import das; dann den Eintrag von Hand ergänzen. `--no-lookup` schaltet die Suche ab.
 
 **Neue Kurse:**
 
@@ -78,6 +80,7 @@ backend/
   api.py            FastAPI: /api/data (alles), /api/data/{name}, /api/live, statisches Frontend
   live.py           Live-Kurse (Yahoo, Kraken) mit Cache und Ersatzquellen
   import_transaktionen.py  Trade-Republic-Export einspielen
+  wertpapier_suche.py      ISIN → Ticker und Stammdaten (Yahoo, OpenFIGI)
   update_kurse.py   neue Wochenkurse von Yahoo Finance
 frontend/
   index.html        drei Tabs: Übersicht, Investments, Erträge & Kosten

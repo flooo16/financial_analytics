@@ -144,3 +144,23 @@ def test_wochenrueckblick_basis():
     k[-1]["A"] = 121.0
     r = performer(pos, k, stand="2026-12-21")[0]
     assert r["since"] == "2026-12-14" and r["change"] == approx(0.10)
+
+
+def test_historie_fuer_neuen_ticker():
+    import pandas as pd
+    from datetime import date
+    from backend.update_kurse import backfill
+
+    rows = [{"week": w, "AAA": "1"} for w in ("2025-01-06", "2025-01-13", "2025-01-20", "2025-01-27")]
+    idx = pd.to_datetime(["2025-01-10", "2025-01-24"])  # Woche ab 13.01. ohne Kurs
+    close = pd.DataFrame({"NEU": [5.0, 7.0]}, index=idx)
+    seen = {}
+
+    def fake_fetch(tickers, start):
+        seen["start"] = start
+        return close
+
+    done = backfill(rows, ["NEU"], {"NEU": date(2025, 1, 15)}, fetch=fake_fetch)
+    assert done == ["NEU"] and seen["start"] == date(2025, 1, 6)  # eine Woche Vorlauf
+    assert [r["NEU"] for r in rows] == ["5", "5", "7", "7"]  # Lücken mit letztem Kurs
+    assert all(r["AAA"] == "1" for r in rows)  # andere Spalten unberührt
