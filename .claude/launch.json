@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "financial-analytics",
+      "runtimeExecutable": "/Users/florian/Documents/fiancial_analytics/financial_analytics/.venv/bin/uvicorn",
+      "runtimeArgs": ["backend.api:app", "--reload", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}
