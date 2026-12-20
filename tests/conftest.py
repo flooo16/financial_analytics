@@ -33,6 +33,21 @@ TRANSAKTIONEN = """date,category,type,asset_class,name,isin,shares,price,amount,
 """
 
 
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Tests rufen nie echte Kursquellen ab: Live-Kurse aus, Cache leer."""
+    from backend import live
+
+    monkeypatch.setenv("FINANCIAL_ANALYTICS_LIVE", "0")
+    live._cache.update(at=0.0, data=None, running=None)
+
+    def blocked(*_a, **_k):
+        raise AssertionError("Test darf keine echte Kursquelle abfragen")
+
+    monkeypatch.setattr(live, "fetch_yahoo", blocked)
+    monkeypatch.setattr(live, "fetch_kraken", blocked)
+
+
 @pytest.fixture
 def data_dir(tmp_path: Path) -> Path:
     (tmp_path / "wertpapiere.json").write_text(json.dumps(WERTPAPIERE), encoding="utf-8")

@@ -41,21 +41,42 @@ window.dash = (() => {
     el.textContent = status === 'error' ? message : '';
   };
 
+  // Alle POLL_MS neu laden, solange die Seite sichtbar ist; der Server holt höchstens
+  // einmal pro Minute neue Kurse. Gezeichnet wird nur, wenn sich die Daten geändert haben.
+  const POLL_MS = 60_000;
+  let lastText = '';
+  let pollT;
+
   async function load() {
+    clearTimeout(pollT);
     try {
       const res = await fetch('/api/data', { cache: 'no-store' });
-      const body = await res.json().catch(() => ({}));
+      const text = await res.text();
+      let body = {};
+      try { body = JSON.parse(text); } catch { /* keine JSON-Antwort */ }
       if (!res.ok) throw new Error(body.detail || `Server antwortet mit ${res.status}`);
+      const changed = text !== lastText || status !== 'ok';
+      lastText = text;
       data = body;
       status = 'ok';
       message = '';
+      if (changed) { showStatus(); renderAll(); }
     } catch (e) {
-      status = 'error';
-      message = 'Daten konnten nicht geladen werden: ' + e.message;
+      if (status === 'ok') {
+        // Daten sind schon da: stehen lassen und nur den Hinweis zeigen
+        console.warn('Aktualisierung fehlgeschlagen', e);
+      } else {
+        status = 'error';
+        message = 'Daten konnten nicht geladen werden: ' + e.message;
+        showStatus();
+        renderAll();
+      }
     }
-    showStatus();
-    renderAll();
+    pollT = setTimeout(() => { if (document.visibilityState === 'visible') load(); else pollT = null; }, POLL_MS);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !pollT) load();
+  });
 
   let lastW = window.innerWidth;
   let resizeT;
@@ -63,6 +84,8 @@ window.dash = (() => {
     clearTimeout(resizeT);
     resizeT = setTimeout(() => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; renderAll(); } }, 120);
   });
+  // Hell/dunkel umgeschaltet: mit den Farben des neuen Modus neu zeichnen
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => renderAll());
   window.addEventListener('hashchange', () => { params = { ...DEFAULTS, ...fromHash() }; renderAll(); });
 
   return {
@@ -81,6 +104,10 @@ window.dash = (() => {
     setParams(p) { params = { ...params, ...p }; toHash(); renderAll(); },
     resetParams() { params = { ...DEFAULTS }; toHash(); renderAll(); },
     setLink() {},
-    colors: ['#3a6fd8', '#e07b39', '#2e9d78', '#cf4a5f', '#8b62d0', '#c49a1c', '#3fa1c4', '#9a6a4d', '#d466ad', '#6b7a8f', '#7fb33d'],
+    // Diagrammfarben aus den CSS-Variablen --series-1 … --series-8 (je Modus eigene Stufen)
+    get colors() {
+      const cs = getComputedStyle(document.documentElement);
+      return [1, 2, 3, 4, 5, 6, 7, 8].map((i) => cs.getPropertyValue('--series-' + i).trim());
+    },
   };
 })();

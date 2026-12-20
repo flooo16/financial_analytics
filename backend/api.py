@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import loader
+from . import live, loader
 from .calc import compute_all
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -27,27 +27,55 @@ async def no_cache(request, call_next):
     response.headers["Cache-Control"] = "no-cache"
     return response
 
-_cache: dict = {"stamp": None, "data": None}
+
+_cache: dict = {"key": None, "data": None}
 _lock = Lock()
 
 
-def datasets() -> dict:
-    """Alle Datensätze; neu gerechnet, sobald sich eine Datei in data/ ändert."""
+def _live_tickers(wertpapiere: list[dict]) -> list[str]:
+    return list(dict.fromkeys(w["ticker"] for w in wertpapiere))
+
+
+def datasets(with_live: bool = True) -> dict:
+    """Alle Datensätze. Neu gerechnet, sobald sich eine Datei in data/ ändert oder neue
+    Live-Kurse da sind (höchstens einmal pro Minute)."""
     try:
         stamp = loader.stamp()
+        raw = loader.load_all()
     except FileNotFoundError as e:
         raise HTTPException(503, f"Datei fehlt: {Path(e.filename).name}. Lege sie in data/ ab.") from e
+    quotes = live.get(_live_tickers(raw["wertpapiere"])) if with_live else None
+    key = (stamp, quotes["abruf"] if quotes else None)
     with _lock:
-        if _cache["stamp"] != stamp:
-            _cache["data"] = compute_all(**loader.load_all())
-            _cache["stamp"] = stamp
+        if _cache["key"] != key:
+            kurse, merged = live.merge_into_kurse(raw["kurse"], quotes)
+            data = compute_all(raw["transaktionen"], kurse, raw["wertpapiere"])
+            if merged:
+                data["verlauf"][-1]["live"] = True
+                data["kurse_eur"][-1]["live"] = True
+            data["live"] = {
+                "aktiv": merged,
+                "abruf": quotes and quotes["abruf"],
+                "boerse_stand": quotes and quotes["boerse_stand"],
+                "fehler": quotes["fehler"] if quotes else (None if not with_live or not live.enabled() else "keine Kurse"),
+                "veraltet": bool(quotes and quotes.get("veraltet")),
+            }
+            _cache.update(key=key, data=data)
         return _cache["data"]
 
 
 @app.get("/api/data")
-def all_data() -> dict:
-    """Alle Datensätze auf einmal – das Frontend lädt diesen Endpunkt."""
-    return datasets()
+def all_data(live: bool = True) -> dict:
+    """Alle Datensätze auf einmal – das Frontend lädt diesen Endpunkt.
+    `?live=false` rechnet nur mit den Wochenkursen aus der CSV."""
+    return datasets(with_live=live)
+
+
+@app.get("/api/live")
+def live_quotes() -> dict:
+    """Die aktuellen Kurse je Ticker mit Zeitstempel und Quelle."""
+    raw = loader.load_wertpapiere()
+    return live.get(_live_tickers(raw)) or {"kurse": {}, "fehler": "Live-Kurse ausgeschaltet"}
 
 
 @app.get("/api/data/{name}")

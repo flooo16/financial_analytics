@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .common import eur_price, num, shift
+from .common import div, eur_price, num, shift
 
 KLASSEN_LABEL = {"ETF": "ETFs", "Aktie": "Aktien", "Krypto": "Krypto"}
 
@@ -46,7 +46,7 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
 
     for j, k in enumerate(kurse):
         end = k["week"] if j == len(kurse) - 1 else shift(k["week"], 6)
-        flow = div = 0.0
+        flow = dv = 0.0
         fk = {c: 0.0 for c in kinds}
         dvk = {c: 0.0 for c in kinds}
         while i < len(tx) and tx[i]["date"] <= end:
@@ -61,7 +61,7 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
                     fk[c] += f
             else:
                 d = num(t["amount"]) + num(t["tax"])
-                div += d
+                dv += d
                 if c:
                     dvk[c] += d
         if not started and flow == 0:
@@ -80,16 +80,16 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
                 vk[w["kind"]] += h * eur_price(k, w)
         value = sum(vk[c] for c in kinds)
         if prev + flow > 0:
-            idx *= (value + div) / (prev + flow)
+            idx *= div(value + dv, prev + flow)
         invested += flow
-        divs += div
+        divs += dv
         prev = value
 
         row = {"week": k["week"], "value": value, "invested": invested, "flow": flow,
                "dividends": divs, "twr": idx - 1}
         for c in kinds:
             if pk[c] + fk[c] > 0:
-                ik[c] *= (vk[c] + dvk[c]) / (pk[c] + fk[c])
+                ik[c] *= div(vk[c] + dvk[c], pk[c] + fk[c])
             ivk[c] += fk[c]
             dk[c] += dvk[c]
             pk[c] = vk[c]
@@ -100,9 +100,9 @@ def verlauf(transaktionen: list[dict], wertpapiere: list[dict], kurse: list[dict
         for b in bms:
             bid = b["isin"].replace("BM_", "")
             p = eur_price(k, b)
-            units[b["isin"]] += flow / p
+            units[b["isin"]] += div(flow, p)
             row["sim_" + bid] = units[b["isin"]] * p
-            row["ret_" + bid] = p / start[b["isin"]] - 1
+            row["ret_" + bid] = div(p, start[b["isin"]]) - 1
         out.append(row)
     return out
 
@@ -127,13 +127,13 @@ def zeitraeume(verlauf_rows: list[dict]) -> list[dict]:
             "period": period,
             "from": s["week"] if s else verlauf_rows[0]["week"],
             "base": s["week"] if s else "",
-            "twr": (1 + last["twr"]) / (1 + (s["twr"] if s else 0)) - 1,
+            "twr": div(1 + last["twr"], 1 + (s["twr"] if s else 0)) - 1,
             "kursgewinn": last["value"] - (s["value"] if s else 0)
             - (last["invested"] - (s["invested"] if s else 0)),
             "dividends": last["dividends"] - (s["dividends"] if s else 0),
         }
         for bid in bm_ids:
-            row["bm_" + bid] = (1 + last["ret_" + bid]) / (1 + (s["ret_" + bid] if s else 0)) - 1
+            row["bm_" + bid] = div(1 + last["ret_" + bid], 1 + (s["ret_" + bid] if s else 0)) - 1
         out.append(row)
     return out
 
@@ -154,7 +154,7 @@ def klassen(verlauf_rows: list[dict], zeitraeume_rows: list[dict]) -> list[dict]
                 "label": KLASSEN_LABEL.get(c, c),
                 "value": last["value_" + c],
                 "share": last["value_" + c] / last["value"] if last["value"] else 0,
-                "twr": (1 + last["twr_" + c]) / (1 + (s["twr_" + c] if s else 0)) - 1,
+                "twr": div(1 + last["twr_" + c], 1 + (s["twr_" + c] if s else 0)) - 1,
                 "kursgewinn": last["value_" + c] - (s["value_" + c] if s else 0)
                 - (last["invested_" + c] - (s["invested_" + c] if s else 0)),
             })

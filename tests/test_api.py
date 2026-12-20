@@ -11,7 +11,7 @@ from backend import api, loader
 @pytest.fixture
 def client(data_dir, monkeypatch):
     monkeypatch.setattr(loader, "DATA_DIR", data_dir)
-    api._cache.update(stamp=None, data=None)
+    api._cache.update(key=None, data=None)
     return TestClient(api.app)
 
 
