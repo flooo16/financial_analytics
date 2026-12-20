@@ -1,0 +1,101 @@
+"""Rechenschritte gegen von Hand nachgerechnete Werte prüfen."""
+
+from __future__ import annotations
+
+import pytest
+
+from backend.calc.common import irr, num
+
+approx = pytest.approx
+
+
+def by(rows, key, value):
+    return next(r for r in rows if r[key] == value)
+
+
+def test_num_wie_javascript():
+    assert num("") == 0 and num(None) == 0 and num("abc") == 0
+    assert num("-1.50") == -1.5
+
+
+def test_kurse_in_euro(data):
+    first, last = data["kurse_eur"][0], data["kurse_eur"][-1]
+    assert first["AAA"] == 100
+    assert first["BBB"] == approx(40)      # 50 USD / 1,25
+    assert last["BBB"] == approx(50)       # 75 USD / 1,5
+
+
+def test_positionen_durchschnittskosten_und_realisiert(data):
+    aaa = by(data["positionen"], "isin", "AAA")
+    assert aaa["status"] == "offen"
+    assert aaa["shares"] == 2 and aaa["cost"] == approx(201)       # inkl. 1 € Gebühr
+    assert aaa["value"] == approx(242) and aaa["gain"] == approx(41)
+    assert aaa["dividends"] == approx(3)                             # 4 € minus 1 € Steuer
+
+    bbb = by(data["positionen"], "isin", "BBB")
+    assert bbb["shares"] == 5
+    assert bbb["cost"] == approx(200.5)                              # halber Einstand von 401 €
+    assert bbb["realized"] == approx(198.5 - 200.5)                  # Erlös nach Gebühr/Steuer
+    assert bbb["value"] == approx(250) and bbb["gain"] == approx(49.5)
+    assert sum(p["weight"] for p in data["positionen"]) == approx(1)
+
+
+def test_kennzahlen(data):
+    k = data["kennzahlen"][0]
+    assert k["cash"] == approx(1000 - 201 - 401 + 3 + 198.5 + 2.25)
+    assert k["positions"] == 2
+    assert k["since"] == "2025-01-06" and k["asof"] == "2025-01-27"
+    assert k["value"] == approx(242 + 250)
+
+
+def test_verlauf_investiert_und_twror(data):
+    v = data["verlauf"]
+    assert v[0]["invested"] == approx(602) and v[0]["value"] == approx(600)
+    assert v[-1]["invested"] == approx(602 - 198.5)
+    assert v[-1]["dividends"] == approx(3)
+    # Woche 2: keine Käufe, Wert 700 plus 3 € Dividende auf Vorwochenwert 600
+    assert 1 + v[1]["twr"] == approx(600 / 602 * 703 / 600)
+    # Vergleich: dieselben 602 € in den Vergleichs-ETF zum Kurs der ersten Woche
+    assert v[0]["sim_AAA"] == approx(602)
+    assert v[-1]["sim_AAA"] == approx(602 / 100 * 121 - 198.5)
+
+
+def test_zeitraeume_seit_start(data):
+    mx = by(data["zeitraeume"], "period", "Max")
+    v = data["verlauf"][-1]
+    assert mx["twr"] == approx(v["twr"])
+    assert mx["kursgewinn"] == approx(v["value"] - v["invested"])
+
+
+def test_klassen_summieren_sich(data):
+    rows = [r for r in data["klassen"] if r["period"] == "Max"]
+    assert sum(r["value"] for r in rows) == approx(data["kennzahlen"][0]["value"])
+    assert sum(r["share"] for r in rows) == approx(1)
+
+
+def test_erträge_und_jahre(data):
+    m = {r["month"]: r for r in data["ertraege"]}
+    assert m["2025-01"]["dividends"] == approx(3) and m["2025-02"]["interest"] == approx(2.25)
+    y = data["jahre"][0]
+    assert y["year"] == "2025"
+    assert y["taxes"] == approx(1 + 0.5 + 0.75)
+    assert y["fees"] == approx(3)
+
+
+def test_performer_und_aufteilung(data):
+    top = data["performer"][0]
+    assert top["isin"] == "BBB" and top["change"] == approx(0.25)
+    klasse = [r for r in data["aufteilung"] if r["dim"] == "Klasse"]
+    assert [r["group"] for r in klasse] == ["Aktien", "ETFs"]
+
+
+def test_buchungen_neueste_zuerst(data):
+    b = data["buchungen"]
+    assert [x["date"] for x in b] == sorted((x["date"] for x in b), reverse=True)
+    assert by(b, "type", "SELL")["amount"] == approx(199.5)  # Betrag plus Steuer, ohne Gebühr
+
+
+def test_izf():
+    assert irr([("2025-01-01", -100), ("2026-01-01", 110)], 45) == approx(0.1, abs=1e-3)
+    assert irr([("2025-01-01", -100), ("2025-01-20", 110)], 45) is None   # zu kurz
+    assert irr([("2025-01-01", 100), ("2026-01-01", 110)], 45) is None    # keine Einzahlung

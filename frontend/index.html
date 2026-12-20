@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>financial analytics</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="cp" id="app">
+  <header class="cp-head" id="kopf">
+    <div>
+      <h1>financial analytics</h1>
+      <p class="cp-take">Seit <b data-draw="t_since" data-source="kennzahlen" data-field="since">—</b> hat dein Depot zeitgewichtet <b data-draw="t_twr" data-source="zeitraeume" data-field="twr" data-where="period=Max">—</b> erzielt. Kurse vom <b data-draw="t_asof" data-source="kennzahlen" data-field="asof">—</b>.</p>
+    </div>
+  </header>
+
+  <p class="cp-status" id="status" role="alert" hidden></p>
+
+  <nav class="cp-tabs" aria-label="Bereiche" id="nav">
+    <button type="button" data-param="tab" data-val="uebersicht" id="tab-uebersicht">Übersicht</button>
+    <button type="button" data-param="tab" data-val="investments" id="tab-investments">Investments</button>
+    <button type="button" data-param="tab" data-val="ertraege" id="tab-ertraege">Erträge &amp; Kosten</button>
+  </nav>
+
+  <!-- ÜBERSICHT -->
+  <section class="cp-page" id="uebersicht">
+    <div class="cp-card" id="card-vermoegen">
+      <div class="cp-card-head">
+        <div>
+          <div class="cp-sub">Gesamtvermögen</div>
+          <div class="cp-big dash-skeleton" data-draw="head_wert" data-scope="alle" data-source="kennzahlen" data-field="value">—</div>
+          <div class="cp-sub"><span>Kursgewinn</span> <b data-draw="head_gewinn" data-scope="alle" data-source="zeitraeume" data-field="kursgewinn">—</b> · <span>Rendite (TWROR)</span> <b data-draw="head_twr" data-scope="alle" data-source="zeitraeume" data-field="twr">—</b></div>
+        </div>
+        <div class="cp-ctrl">
+          <div class="cp-seg" role="group" aria-label="Ansicht">
+            <button type="button" data-param="ansicht" data-val="verm">Vermögen</button><button type="button" data-param="ansicht" data-val="rend">Rendite</button>
+          </div>
+          <div class="cp-seg" role="group" aria-label="Zeitraum">
+            <button type="button" data-param="zeitraum" data-val="1M">1M</button><button type="button" data-param="zeitraum" data-val="3M">3M</button><button type="button" data-param="zeitraum" data-val="YTD">YTD</button><button type="button" data-param="zeitraum" data-val="1J">1J</button><button type="button" data-param="zeitraum" data-val="Max">All-Time</button>
+          </div>
+          <label>Vergleichen mit <select class="dash-select" data-param="bm" data-draw="bmselect" data-source="wertpapiere" aria-label="Vergleichen mit"></select></label>
+        </div>
+      </div>
+      <div class="cp-chart dash-skeleton" id="ch-haupt" data-draw="chart_haupt" data-scope="alle" data-source="verlauf zeitraeume wertpapiere"></div>
+    </div>
+
+    <div class="cp-card" id="card-kennzahlen">
+      <div class="cp-card-head">
+        <h2>Kennzahlen</h2>
+        <label class="cp-sub">Zeitraum <select class="dash-select" data-param="kzeit" aria-label="Zeitraum der Kennzahlen">
+          <option value="1M">Letzter Monat</option><option value="3M">Letzte 3 Monate</option><option value="YTD">Seit Jahresbeginn</option><option value="1J">Letzte 12 Monate</option><option value="Max">Seit Start</option>
+        </select></label>
+      </div>
+      <div class="cp-tiles">
+        <div class="cp-tile"><span class="lbl">Investiertes Kapital</span><span class="val" data-draw="kpi" data-scope="k" data-k="invested" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Kursgewinn</span><span class="val" data-draw="kpi" data-scope="k" data-k="kursgewinn" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Realisierte Gewinne</span><span class="val" data-draw="kpi" data-scope="k" data-k="realized" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Dividenden</span><span class="val" data-draw="kpi" data-scope="k" data-k="dividends" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Zinsen</span><span class="val" data-draw="kpi" data-scope="k" data-k="interest" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Steuern &amp; Gebühren</span><span class="val" data-draw="kpi" data-scope="k" data-k="taxfees" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Rendite (IZF) p. a.</span><span class="val" data-draw="kpi" data-scope="k" data-k="irr" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Rendite (TWROR)</span><span class="val" data-draw="kpi" data-scope="k" data-k="twr" data-source="kpi_periode">—</span></div>
+      </div>
+      <p class="cp-note">Inflation und Realrendite sind hier nicht enthalten, weil keine Inflationsdaten angebunden sind.</p>
+    </div>
+
+    <div class="cp-grid">
+      <div class="cp-card" id="card-aufteilung">
+        <div class="cp-card-head">
+          <h2>Aufteilung</h2>
+          <div class="cp-seg" role="group" aria-label="Aufteilung nach">
+            <button type="button" data-param="dim" data-val="Klasse">Anlageklasse</button><button type="button" data-param="dim" data-val="Region">Region</button><button type="button" data-param="dim" data-val="Schwerpunkt">Schwerpunkt</button>
+          </div>
+        </div>
+        <div class="cp-split">
+          <div class="cp-donut dash-skeleton" data-draw="donut" data-source="aufteilung"></div>
+          <div class="cp-tablewrap">
+            <table data-source="aufteilung" data-row-key="id">
+              <thead><tr><th data-field="group">Kategorie</th><th data-field="value">Wert</th><th data-field="share">Anteil</th></tr></thead>
+              <tbody data-draw="aufteilungtab"></tbody>
+            </table>
+          </div>
+        </div>
+        <p class="cp-note">ETFs zählen mit ihrem Hauptmarkt; ein Welt-ETF ist nicht weiter nach Ländern zerlegt. Ohne Verrechnungskonto.</p>
+      </div>
+
+      <div class="cp-card" id="card-konten">
+        <h2>Portfolios &amp; Konten</h2>
+        <ul class="cp-list">
+          <li><span class="nm">Depot <span class="cp-sub" data-draw="konto_pos" data-source="kennzahlen" data-field="positions">—</span></span><b data-draw="konto_depot" data-source="kennzahlen" data-field="value">—</b></li>
+          <li><span class="nm">Verrechnungskonto <span class="cp-sub">Saldo aller Buchungen</span></span><b data-draw="konto_cash" data-source="kennzahlen" data-field="cash">—</b></li>
+        </ul>
+        <h2>Holdings</h2>
+        <p class="cp-note">Veränderung gegenüber dem Vorwochenkurs, in Euro.</p>
+        <div class="cp-grid">
+          <div><h3>Top-Performer</h3><ul class="cp-list" data-draw="top" data-source="performer"></ul></div>
+          <div><h3>Flop-Performer</h3><ul class="cp-list" data-draw="flop" data-source="performer"></ul></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVESTMENTS -->
+  <section class="cp-page" id="investments" hidden>
+    <div class="cp-card" id="card-inv">
+      <div class="cp-card-head">
+        <div>
+          <div class="cp-sub">Gesamtwert deiner Investments</div>
+          <div class="cp-big dash-skeleton" data-draw="head_wert" data-scope="inv" data-source="klassen verlauf">—</div>
+          <div class="cp-sub"><span>Kursgewinn</span> <b data-draw="head_gewinn" data-scope="inv" data-source="klassen zeitraeume">—</b> · <span>Rendite (TWROR)</span> <b data-draw="head_twr" data-scope="inv" data-source="klassen zeitraeume">—</b></div>
+        </div>
+        <div class="cp-ctrl">
+          <div class="cp-seg" role="group" aria-label="Anlageklasse">
+            <button type="button" data-param="klasse" data-val="Alle">Alle</button><button type="button" data-param="klasse" data-val="ETF">ETFs</button><button type="button" data-param="klasse" data-val="Aktie">Aktien</button><button type="button" data-param="klasse" data-val="Krypto">Krypto</button>
+          </div>
+          <div class="cp-seg" role="group" aria-label="Ansicht">
+            <button type="button" data-param="ansicht" data-val="verm">€</button><button type="button" data-param="ansicht" data-val="rend">%</button>
+          </div>
+          <div class="cp-seg" role="group" aria-label="Zeitraum">
+            <button type="button" data-param="zeitraum" data-val="1M">1M</button><button type="button" data-param="zeitraum" data-val="3M">3M</button><button type="button" data-param="zeitraum" data-val="YTD">YTD</button><button type="button" data-param="zeitraum" data-val="1J">1J</button><button type="button" data-param="zeitraum" data-val="Max">All-Time</button>
+          </div>
+          <label>Vergleichen mit <select class="dash-select" data-param="bm" data-draw="bmselect" data-source="wertpapiere" aria-label="Vergleichen mit"></select></label>
+        </div>
+      </div>
+      <div class="cp-chart dash-skeleton" id="ch-inv" data-draw="chart_haupt" data-scope="inv" data-source="verlauf zeitraeume wertpapiere"></div>
+    </div>
+
+    <div class="cp-card" id="card-klassen">
+      <h2>Assetklassen</h2>
+      <p class="cp-note">Anteil und Wert aktuell, Rendite und Gewinn für den gewählten Zeitraum.</p>
+      <div class="cp-tablewrap">
+        <table data-source="klassen" data-row-key="id">
+          <thead><tr><th data-field="label">Klasse</th><th data-field="share">Anteil</th><th data-field="value">Wert</th><th data-field="twr">Rendite (TWROR)</th><th data-field="kursgewinn">Kursgewinn</th></tr></thead>
+          <tbody data-draw="klassentab"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card" id="card-positionen">
+      <div class="cp-card-head">
+        <h2>Positionen</h2>
+        <div class="cp-seg" role="group" aria-label="Filter">
+          <button type="button" data-param="pfilter" data-val="Alle">Alle</button><button type="button" data-param="pfilter" data-val="ETF">ETFs</button><button type="button" data-param="pfilter" data-val="Aktie">Aktien</button><button type="button" data-param="pfilter" data-val="Krypto">Krypto</button>
+        </div>
+      </div>
+      <p class="cp-note">Offene Positionen zum letzten Kurs, Einstand nach Durchschnittskosten inklusive Ordergebühren. Eine Zeile öffnet die Einzelansicht.</p>
+      <div class="cp-tablewrap">
+        <table id="tb-pos" data-source="positionen" data-row-key="isin">
+          <thead><tr>
+            <th data-field="name"><button class="cp-sort" type="button" data-sort="name">Wertpapier</button></th>
+            <th data-field="weight"><button class="cp-sort" type="button" data-sort="weight">Allokation</button></th>
+            <th data-field="value"><button class="cp-sort" type="button" data-sort="value">Wert</button></th>
+            <th data-field="cost"><button class="cp-sort" type="button" data-sort="cost">Einstand</button></th>
+            <th data-field="gain"><button class="cp-sort" type="button" data-sort="gain">Kursgewinn</button></th>
+            <th data-field="gain_pct"><button class="cp-sort" type="button" data-sort="gain_pct">Rendite</button></th>
+            <th data-field="dividends"><button class="cp-sort" type="button" data-sort="dividends">Dividenden</button></th>
+          </tr></thead>
+          <tbody data-draw="postab"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card" id="pos-detail" hidden>
+      <div class="cp-card-head">
+        <div>
+          <div class="cp-sub">Einzelansicht</div>
+          <h2 data-draw="pos_name" data-source="positionen">—</h2>
+        </div>
+        <button type="button" class="cp-x" data-close="pos">Schließen</button>
+      </div>
+      <div class="cp-tiles">
+        <div class="cp-tile"><span class="lbl">Wert</span><span class="val" data-draw="pos_val" data-k="value" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Stück</span><span class="val" data-draw="pos_val" data-k="shares" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Ø Kaufkurs</span><span class="val" data-draw="pos_val" data-k="avg_price" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Kurs</span><span class="val" data-draw="pos_val" data-k="price" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Kursgewinn</span><span class="val" data-draw="pos_val" data-k="gain" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Realisierte Gewinne</span><span class="val" data-draw="pos_val" data-k="realized" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Dividenden</span><span class="val" data-draw="pos_val" data-k="dividends" data-source="positionen">—</span></div>
+        <div class="cp-tile"><span class="lbl">Rendite (IZF) p. a.</span><span class="val" data-draw="pos_val" data-k="irr" data-source="positionen">—</span></div>
+      </div>
+      <h3>Kursverlauf in Euro</h3>
+      <div class="cp-chart small" data-draw="chart_pos" data-source="kurse_eur positionen buchungen"></div>
+      <h3>Buchungen</h3>
+      <div class="cp-tablewrap">
+        <table data-source="buchungen" data-row-key="id">
+          <thead><tr><th data-field="date">Datum</th><th data-field="label">Art</th><th data-field="shares">Stück</th><th data-field="price">Kurs</th><th data-field="amount">Betrag</th></tr></thead>
+          <tbody data-draw="buchtab"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cp-card" id="card-closed">
+      <h2>Verkaufte Positionen</h2>
+      <p class="cp-note">Realisierter Gewinn nach Gebühren und Steuern, plus erhaltene Dividenden.</p>
+      <div class="cp-tablewrap">
+        <table data-source="positionen" data-row-key="isin">
+          <thead><tr><th data-field="name">Wertpapier</th><th data-field="first">Erster Kauf</th><th data-field="last">Letzte Buchung</th><th data-field="realized">Realisiert</th><th data-field="dividends">Dividenden</th><th data-field="total">Gesamt</th></tr></thead>
+          <tbody data-draw="closedtab"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ERTRÄGE & KOSTEN -->
+  <section class="cp-page" id="ertraege" hidden>
+    <div class="cp-card" id="card-etiles">
+      <div class="cp-card-head">
+        <h2>Erträge, Steuern &amp; Gebühren</h2>
+        <label class="cp-sub">Zeitraum <select class="dash-select" data-param="ezeit" aria-label="Zeitraum">
+          <option value="1M">Letzter Monat</option><option value="3M">Letzte 3 Monate</option><option value="YTD">Seit Jahresbeginn</option><option value="1J">Letzte 12 Monate</option><option value="Max">Seit Start</option>
+        </select></label>
+      </div>
+      <div class="cp-tiles">
+        <div class="cp-tile"><span class="lbl">Dividenden</span><span class="val" data-draw="kpi" data-scope="e" data-k="dividends" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Zinsen</span><span class="val" data-draw="kpi" data-scope="e" data-k="interest" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Steuern</span><span class="val" data-draw="kpi" data-scope="e" data-k="taxes" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Ordergebühren</span><span class="val" data-draw="kpi" data-scope="e" data-k="fees" data-source="kpi_periode">—</span></div>
+        <div class="cp-tile"><span class="lbl">Realisierte Gewinne</span><span class="val" data-draw="kpi" data-scope="e" data-k="realized" data-source="kpi_periode">—</span></div>
+      </div>
+      <p class="cp-note">Dividenden und Zinsen sind netto nach Steuern. Steuern umfassen Kapitalertragsteuer, Quellensteuer und Steuern auf ausschüttungsgleiche Erträge; sie enthalten auch die bereits abgezogenen Steuern auf Dividenden und Zinsen.</p>
+    </div>
+
+    <div class="cp-grid">
+      <div class="cp-card" id="card-monat">
+        <h2>Erträge je Monat</h2>
+        <p class="cp-note">Dividenden und Zinsen auf das Verrechnungskonto, nach Steuern.</p>
+        <div class="cp-chart small dash-skeleton" data-draw="chart_ertr" data-source="ertraege"></div>
+      </div>
+      <div class="cp-card" id="card-jahr">
+        <h2>Je Kalenderjahr</h2>
+        <div class="cp-tablewrap">
+          <table data-source="jahre" data-row-key="year">
+            <thead><tr><th data-field="year">Jahr</th><th data-field="dividends">Dividenden</th><th data-field="interest">Zinsen</th><th data-field="taxes">Steuern</th><th data-field="fees">Gebühren</th></tr></thead>
+            <tbody data-draw="jahrtab"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="cp-card" id="card-divpos">
+      <h2>Dividenden je Wertpapier</h2>
+      <p class="cp-note">Netto erhaltene Dividenden seit Start, inklusive bereits verkaufter Positionen.</p>
+      <div class="cp-tablewrap">
+        <table data-source="positionen" data-row-key="isin">
+          <thead><tr><th data-field="name">Wertpapier</th><th data-field="dividends">Dividenden</th></tr></thead>
+          <tbody data-draw="divtab"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="cp-defs" id="methode">
+    <div><b>TWROR</b> (zeitgewichtete Rendite) verkettet die Wochenrenditen. Käufe und Verkäufe ändern sie nicht, deshalb taugt sie für den Vergleich mit einem Index.</div>
+    <div><b>IZF</b> (interner Zinsfuß) ist die jährliche Verzinsung deines tatsächlich eingesetzten Geldes mit dem Zeitpunkt jeder Buchung. Bei sehr kurzen Zeiträumen wird er nicht angezeigt.</div>
+    <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Bewertung mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="dash.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
