@@ -54,6 +54,8 @@ def no_network(monkeypatch):
     monkeypatch.setattr(update_kurse, "fetch_intraday", blocked)
     from backend import inflation
     monkeypatch.setattr(inflation, "fetch", blocked)
+    from backend import dividenden
+    monkeypatch.setattr(dividenden, "fetch_ticker", blocked)
 
 
 @pytest.fixture

@@ -5,13 +5,15 @@ from __future__ import annotations
 import math
 
 from ..inflation import Index
+from .dividenden import dividenden as dividenden_kalender
 from .ertraege import ertraege, jahre
 from .positionen import aufteilung, buchungen, kennzahlen, kpi_periode, performer, positionen
 from .verlauf import klassen, kurse_eur, verlauf, zeitraeume
 
 
 def compute_all(transaktionen: list[dict], kurse: list[dict], wertpapiere: list[dict],
-                stand: str | None = None, inflation: list[dict] | None = None) -> dict:
+                stand: str | None = None, inflation: list[dict] | None = None,
+                dividenden: list[dict] | None = None, heute: str | None = None) -> dict:
     """Alle Datensätze in Abhängigkeitsreihenfolge berechnen. `stand`: Datum der aktuellen
     Börsenkurse (bei Live-Kursen), sonst das Datum der letzten Kurszeile."""
     d: dict = {"wertpapiere": wertpapiere}
@@ -27,6 +29,7 @@ def compute_all(transaktionen: list[dict], kurse: list[dict], wertpapiere: list[
     d["buchungen"] = buchungen(transaktionen)
     d["ertraege"] = ertraege(transaktionen)
     d["jahre"] = jahre(transaktionen)
+    d.update(dividenden_kalender(transaktionen, wertpapiere, d["positionen"], kurse, dividenden or [], heute))
     return clean(d)
 
 
@@ -43,5 +46,5 @@ def clean(x):
 
 __all__ = [
     "compute_all", "kurse_eur", "verlauf", "zeitraeume", "klassen", "positionen", "kennzahlen",
-    "kpi_periode", "performer", "aufteilung", "buchungen", "ertraege", "jahre",
+    "kpi_periode", "performer", "aufteilung", "buchungen", "ertraege", "jahre", "dividenden_kalender",
 ]

@@ -21,7 +21,7 @@
 .cp-asof b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 .cp-tabs { min-width: 0; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-3); overflow-x: auto; scrollbar-width: none; }
-.cp-tabs button { border: 0; background: none; color: var(--ink-2); font-size: var(--fs-body); font-weight: 500; padding: 6px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+.cp-tabs button { border: 0; background: none; color: var(--ink-2); font-size: var(--fs-body); font-weight: 500; padding: 6px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
 .cp-tabs button:hover { color: var(--ink); }
 .cp-tabs .cp-sm { display: none; }
 .cp-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
@@ -183,11 +183,14 @@
 @media (max-width: 1240px) {
   .cp-asof-t { display: none; }
 }
-@media (max-width: 860px) {
+/* Fünf Tabs passen erst ab etwa 1240 px neben Logo und Kursstand: darunter eigene Zeile */
+@media (max-width: 1240px) {
   .cp-top { grid-template-columns: 1fr auto; grid-template-areas: "brand asof" "tabs tabs"; row-gap: 10px; }
   .cp-brand { grid-area: brand; }
   .cp-asof { grid-area: asof; }
   .cp-tabs { grid-area: tabs; justify-self: start; max-width: 100%; }
+}
+@media (max-width: 860px) {
   .cp-asof-t { display: none; }
 }
 @media (max-width: 560px) {
@@ -199,7 +202,7 @@
   .cp-live { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; position: relative; padding-left: 22px; }
   .cp-live::before { position: absolute; left: 10px; top: 50%; margin-top: -3px; }
   .cp-tabs { display: flex; width: 100%; justify-self: stretch; }
-  .cp-tabs button { flex: 1; padding: 6px 8px; font-size: var(--fs-small); }
+  .cp-tabs button { flex: 1 1 auto; padding: 6px 4px; font-size: var(--fs-small); }
   .cp-tabs .cp-lg { display: none; }
   .cp-tabs .cp-sm { display: inline; }
 }
@@ -207,3 +210,15 @@
   .cp-brand-name { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Dividenden */
+.cp-next { text-align: right; min-width: 10rem; }
+.cp-next .v { font-size: var(--fs-h2); font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.cp-next .d { color: var(--ink-2); font-size: var(--fs-small); margin-top: 2px; }
+.cp-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-tiny); font-weight: 500; white-space: nowrap; }
+.cp-tag.fest { background: var(--accent-soft); color: var(--accent); }
+.cp-tag.schaetz { background: var(--surface-3); color: var(--ink-2); }
+.cp-legend i.sq { width: 10px; height: 10px; border-radius: 2px; }
+@media (max-width: 640px) { .cp-next { text-align: left; } }
+.cp table.cp-tl2 td:nth-child(2), .cp table.cp-tl2 th:nth-child(2) { text-align: left; }
+.cp table.cp-tl2 td:last-child:has(.cp-tag) { text-align: right; }

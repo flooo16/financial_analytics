@@ -17,6 +17,8 @@ TRANSAKTIONEN = "transaktionen.csv"
 KURSE = "kurse_woechentlich.csv"
 WERTPAPIERE = "wertpapiere.json"
 INFLATION = "inflation.csv"  # optional: ohne Datei keine realen Renditen
+DIVIDENDEN = "dividenden.csv"  # optional: ohne Datei kein Dividendenkalender
+OPTIONAL = (INFLATION, DIVIDENDEN)
 
 Row = dict[str, str]
 
@@ -44,12 +46,18 @@ def load_inflation(data_dir: Path | None = None) -> list[Row]:
     return _read_csv(path) if path.exists() else []
 
 
+def load_dividenden(data_dir: Path | None = None) -> list[Row]:
+    path = (data_dir or DATA_DIR) / DIVIDENDEN
+    return _read_csv(path) if path.exists() else []
+
+
 def load_all(data_dir: Path | None = None) -> dict:
     return {
         "transaktionen": load_transaktionen(data_dir),
         "kurse": load_kurse(data_dir),
         "wertpapiere": load_wertpapiere(data_dir),
         "inflation": load_inflation(data_dir),
+        "dividenden": load_dividenden(data_dir),
     }
 
 
@@ -57,5 +65,4 @@ def stamp(data_dir: Path | None = None) -> tuple:
     """Änderungszeitpunkte der Dateien – ändert sich einer, wird neu gerechnet."""
     d = data_dir or DATA_DIR
     files = tuple((d / n).stat().st_mtime_ns for n in (TRANSAKTIONEN, KURSE, WERTPAPIERE))
-    infl = d / INFLATION
-    return files + (infl.stat().st_mtime_ns if infl.exists() else 0,)
+    return files + tuple((d / n).stat().st_mtime_ns if (d / n).exists() else 0 for n in OPTIONAL)

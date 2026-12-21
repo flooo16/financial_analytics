@@ -9,7 +9,8 @@ Regeln (wie bisher im Artefakt):
   das Datum des letzten Handelstags; beim nächsten Lauf wird sie ersetzt.
 - Wochen ohne Kurs übernehmen den letzten bekannten Kurs.
 - Neue Ticker (Spalte noch leer) bekommen ihre Historie ab dem ersten Kauf nachgetragen.
-- Am Ende werden auch die Inflationsdaten (HVPI Österreich, Eurostat) aktualisiert.
+- Am Ende werden auch die Inflationsdaten (HVPI Österreich, Eurostat) und die Dividenden
+  (Yahoo) aktualisiert.
 - Fehlt bei Yahoo für einen Handelstag der letzten Woche der Tagesschlusskurs (kommt bei
   Xetra-ETFs oft einen Tag zu spät), wird der letzte Minutenkurs dieses Tages genommen.
 - Prime All-World (WEBJ.DE) kommt, wenn dort kein Kurs vorliegt, aus der Euro-Notierung
@@ -228,17 +229,18 @@ def update(data_dir: Path = DATA_DIR, dry_run: bool = False) -> None:
             w.writerow({c: r.get(c, "") for c in header})
     tmp.replace(path)
     print(f"Geschrieben: {path}")
-    update_inflation(data_dir)
+    update_extras(data_dir)
 
 
-def update_inflation(data_dir: Path) -> None:
-    """Inflationsdaten gleich mitholen; ein Fehler dort stoppt das Kurs-Update nicht."""
-    from . import inflation
+def update_extras(data_dir: Path) -> None:
+    """Inflation und Dividenden gleich mitholen; ein Fehler dort stoppt das Kurs-Update nicht."""
+    from . import dividenden, inflation
 
-    try:
-        inflation.update(data_dir)
-    except Exception as e:  # Netz, Eurostat-Format …
-        print(f"Inflation nicht aktualisiert: {e}")
+    for name, mod in (("Inflation", inflation), ("Dividenden", dividenden)):
+        try:
+            mod.update(data_dir)
+        except Exception as e:  # Netz, Format der Quelle …
+            print(f"{name} nicht aktualisiert: {e}")
 
 
 def main() -> None:

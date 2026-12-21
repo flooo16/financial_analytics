@@ -20,6 +20,7 @@
       <button type="button" data-param="tab" data-val="uebersicht" id="tab-uebersicht">Übersicht</button>
       <button type="button" data-param="tab" data-val="investments" id="tab-investments">Investments</button>
       <button type="button" data-param="tab" data-val="woche" id="tab-woche" aria-label="Wochenrückblick"><span class="cp-lg">Wochenrückblick</span><span class="cp-sm" aria-hidden="true">Woche</span></button>
+      <button type="button" data-param="tab" data-val="dividenden" id="tab-dividenden" aria-label="Dividenden"><span class="cp-lg">Dividenden</span><span class="cp-sm" aria-hidden="true">Divid.</span></button>
       <button type="button" data-param="tab" data-val="ertraege" id="tab-ertraege" aria-label="Erträge &amp; Kosten">Erträge<span class="cp-lg"> &amp; Kosten</span></button>
     </nav>
     <div class="cp-asof">
@@ -251,6 +252,51 @@
     </div>
   </section>
 
+  <!-- DIVIDENDEN -->
+  <section class="cp-page" id="dividenden" hidden>
+    <div class="cp-card cp-hero" id="card-div">
+      <div class="cp-card-head">
+        <div class="cp-hero-figs">
+          <div class="cp-eyebrow">Erwartete Dividenden in den nächsten 12 Monaten, netto</div>
+          <div class="cp-big dash-skeleton" data-draw="div_big" data-source="div_summe" data-field="erwartet_netto">—</div>
+          <div class="cp-chips">
+            <span class="cp-chip neutral"><span class="k">Brutto</span><b data-draw="div_brutto" data-source="div_summe">—</b></span>
+            <span class="cp-chip neutral"><span class="k">Erhalten, letzte 12 Monate</span><b data-draw="div_erhalten" data-source="div_summe">—</b></span>
+          </div>
+        </div>
+        <div class="cp-next" data-draw="div_next" data-source="div_summe"></div>
+      </div>
+    </div>
+
+    <div class="cp-card" id="card-div-monat">
+      <h2>Dividenden je Monat</h2>
+      <p class="cp-note">Links erhalten, rechts erwartet; jeweils netto nach Steuern, nach Zahltag.</p>
+      <div class="cp-chart small dash-skeleton" data-draw="chart_div" data-source="div_monate"></div>
+    </div>
+
+    <div class="cp-card" id="card-div-kal">
+      <h2>Kalender</h2>
+      <div class="cp-tablewrap">
+        <table class="cp-tl2" data-source="div_kalender" data-row-key="pay_date">
+          <thead><tr><th data-field="pay_date">Zahltag</th><th data-field="name">Wertpapier</th><th data-field="ex_date">Ex-Tag</th><th data-field="per_share">Pro Stück</th><th data-field="shares">Stück</th><th data-field="netto">Netto</th><th data-field="status">Status</th></tr></thead>
+          <tbody data-draw="divkal"></tbody>
+        </table>
+      </div>
+      <p class="cp-note">„Angekündigt“: Ex-Tag vom Unternehmen bestätigt. „Geschätzt“: aus dem Rhythmus der bisherigen Ausschüttungen. Zahltage mit ≈ sind geschätzt. Beträge mit deiner heutigen Stückzahl und der letzten Dividende (ETFs: der aus dem Vorjahreszeitraum).</p>
+    </div>
+
+    <div class="cp-card" id="card-div-pap">
+      <h2>Je Wertpapier</h2>
+      <div class="cp-tablewrap">
+        <table class="cp-tl2" data-source="div_papiere" data-row-key="isin">
+          <thead><tr><th data-field="name">Wertpapier</th><th data-field="rhythmus">Rhythmus</th><th data-field="letzte">Letzte Dividende</th><th data-field="rendite">Dividendenrendite</th><th data-field="steuer">Steuer</th><th data-field="erhalten_netto">Bisher erhalten</th><th data-field="erwartet_netto">Erwartet, 12 Monate</th></tr></thead>
+          <tbody data-draw="divpap"></tbody>
+        </table>
+      </div>
+      <p class="cp-note" data-draw="div_ohne" data-source="div_summe">—</p>
+    </div>
+  </section>
+
   <!-- ERTRÄGE & KOSTEN -->
   <section class="cp-page" id="ertraege" hidden>
     <div class="cp-card" id="card-etiles">
@@ -307,6 +353,7 @@
     <div><b>Kursgewinn</b> ist die Wertänderung abzüglich Ein- und Auszahlungen im Zeitraum, ohne Dividenden. <b>Vergleich</b>: dieselben Beträge zu denselben Wochen in den gewählten ETF investiert. Verlauf mit Wochenschlusskursen von Yahoo Finance, Fremdwährungen zum Wochenkurs in Euro.</div>
     <div><b>Aktueller Wert</b>: mit Live-Kursen (Yahoo Finance, Solana über Kraken), jede Minute neu geladen. Sie sind nicht garantiert in Echtzeit, und der Kurs bei Trade Republic (Lang &amp; Schwarz) kann abweichen, vor allem außerhalb der Xetra-Handelszeit. Im Diagramm ist der aktuelle Stand der letzte Punkt.</div>
     <div><b>Real</b> (inflationsbereinigt): mit dem Harmonisierten Verbraucherpreisindex für Österreich (HVPI, Eurostat). <b>TWROR real</b> = (1 + TWROR) ÷ (1 + Inflation im Zeitraum) − 1. Für den <b>IZF real</b> wird jede Ein- und Auszahlung mit der Inflation ab ihrem Datum auf die Kaufkraft am Ende des Zeitraums umgerechnet und daraus der IZF berechnet. Eurostat veröffentlicht einen Monat etwa Mitte des Folgemonats; für die Zeit danach ist keine Inflation angesetzt, beim letzten Monat ist der reale Wert deshalb wenig aussagekräftig.</div>
+    <div><b>Dividendenkalender</b>: Grundlage sind die bisherigen Dividenden pro Stück von Yahoo Finance. Der Rhythmus ergibt sich aus den Abständen der letzten Ex-Tage; künftige Ex-Tage sind die des letzten Jahres, ein Jahr später, außer Yahoo kennt schon einen angekündigten. Der Zahltag ist der Ex-Tag plus der übliche Abstand bei deinen bisherigen Zahlungen (sonst 14 Tage). Netto mit dem Steueranteil deiner bisherigen Dividenden dieses Wertpapiers (sonst aller Dividenden). Dividendenrendite: erwartete Dividenden pro Stück der nächsten 12 Monate geteilt durch den aktuellen Kurs.</div>
     <div><b>Gesamtvermögen</b> ist der Depotwert plus der Stand des Verrechnungskontos. Das Konto ergibt sich aus allen Buchungen des Exports (Einzahlungen, Käufe, Verkäufe, Erträge, Steuern, Gebühren). Kursgewinn und Rendite beziehen sich nur auf das Depot.</div>
     <div><b>Wochenrückblick</b>: Veränderung jeder offenen Position gegenüber dem Schlusskurs der Vorwoche. Wird in der laufenden Woche noch nicht gehandelt (Wochenende, Montag früh), zeigt er die zuletzt abgeschlossene Woche. In Euro ist das die heutige Stückzahl mal der Kursdifferenz, Käufe und Verkäufe der laufenden Woche zählen also nicht als Gewinn.</div>
     </div>
