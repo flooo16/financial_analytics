@@ -5,6 +5,7 @@ Start:  .venv/bin/uvicorn backend.api:app --reload
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from threading import Lock
 
@@ -45,12 +46,12 @@ def datasets(with_live: bool = True) -> dict:
     except FileNotFoundError as e:
         raise HTTPException(503, f"Datei fehlt: {Path(e.filename).name}. Lege sie in data/ ab.") from e
     quotes = live.get(_live_tickers(raw["wertpapiere"])) if with_live else None
-    key = (stamp, quotes["abruf"] if quotes else None)
+    key = (stamp, quotes["abruf"] if quotes else None, date.today())  # Kalender: neuer Tag
     with _lock:
         if _cache["key"] != key:
             kurse, merged = live.merge_into_kurse(raw["kurse"], quotes)
             stand = quotes["boerse_stand"][:10] if merged and quotes.get("boerse_stand") else None
-            data = compute_all(raw["transaktionen"], kurse, raw["wertpapiere"], stand, raw["inflation"])
+            data = compute_all(raw["transaktionen"], kurse, raw["wertpapiere"], stand, raw["inflation"], raw["dividenden"])
             if merged:
                 data["verlauf"][-1]["live"] = True
                 data["kurse_eur"][-1]["live"] = True

@@ -12,7 +12,7 @@
   const mfmt = (s) => new Date(s + '-01T00:00:00Z').toLocaleDateString('de-AT', { month: 'short', year: '2-digit', timeZone: 'UTC' });
   const sign = (el, v) => { el.classList.toggle('pos', v > 0); el.classList.toggle('neg', v < 0); };
   const BAD = ['error', 'missing', 'declined', 'connect'];
-  const TABS = ['uebersicht', 'investments', 'woche', 'ertraege'];
+  const TABS = ['uebersicht', 'investments', 'woche', 'dividenden', 'ertraege'];
   const KFMT = { invested: eurF, kursgewinn: seur, realized: seur, dividends: eurF, interest: eurF, taxfees: eurF, taxes: eurF, fees: eurF, irr: pct, twr: pct, infl: pct, irr_real: pct, twr_real: pct };
   const SIGNED = ['kursgewinn', 'realized', 'irr', 'twr', 'irr_real', 'twr_real'];
 
@@ -434,6 +434,107 @@
       [r.name, eurF.format(r.dividends)].forEach((t) => { const c = document.createElement('td'); c.textContent = t; tr.append(c); });
       return tr;
     }));
+  });
+
+  // Dividenden
+  const ccyF = (v, ccy) => (ccy === 'GBp' ? `${numF(2).format(v)} p` : mk({ style: 'currency', currency: ccy, maximumFractionDigits: 4 }).format(v));
+  const cell = (tr, content, cls) => {
+    const c = document.createElement('td'); if (cls) c.className = cls;
+    if (content instanceof Node) c.append(content); else c.textContent = content;
+    tr.append(c); return c;
+  };
+  const tag = (text, kind) => { const s = document.createElement('span'); s.className = 'cp-tag ' + kind; s.textContent = text; return s; };
+  draw('div_big', ['div_summe'], (el, [s]) => put(el, eurF.format(s.erwartet_netto)), true);
+  draw('div_brutto', ['div_summe'], (el, [s]) => put(el, eurF.format(s.erwartet_brutto)), true);
+  draw('div_erhalten', ['div_summe'], (el, [s]) => put(el, eurF.format(s.erhalten_12m)), true);
+  draw('div_next', ['div_summe'], (el, [s]) => {
+    el.replaceChildren();
+    const n = s.naechste; if (!n) return;
+    const k = document.createElement('div'); k.className = 'cp-eyebrow'; k.textContent = 'Nächste Zahlung';
+    const v = document.createElement('div'); v.className = 'v'; v.textContent = (n.pay_geschaetzt ? '≈ ' : '') + dfmt(n.pay_date);
+    const d = document.createElement('div'); d.className = 'd'; d.textContent = `${n.name} · ${eurF.format(n.netto)}`;
+    el.append(k, v, d);
+  });
+  draw('div_ohne', ['div_summe'], (el, [s]) => {
+    el.textContent = !s.daten ? 'Noch keine Dividendendaten; sie kommen mit dem nächsten Kurs-Update (update_kurse).'
+      : s.ohne.length ? `Ohne Ausschüttung (thesaurierend oder keine Dividende): ${s.ohne.join(', ')}.` : '';
+  }, true);
+  draw('divkal', ['div_kalender'], (body, rows) => {
+    if (!rows.length) { const tr = document.createElement('tr'); const c = cell(tr, 'Keine erwarteten Zahlungen in den nächsten 12 Monaten.'); c.colSpan = 7; body.replaceChildren(tr); return; }
+    body.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.pay_date + r.isin;
+      cell(tr, (r.pay_geschaetzt ? '≈ ' : '') + dfmt(r.pay_date));
+      cell(tr, r.name); cell(tr, dfmt(r.ex_date));
+      cell(tr, ccyF(r.per_share, r.ccy)); cell(tr, numF(3).format(r.shares)); cell(tr, eurF.format(r.netto));
+      cell(tr, tag(r.status === 'angekündigt' ? 'Angekündigt' : 'Geschätzt', r.status === 'angekündigt' ? 'fest' : 'schaetz'));
+      return tr;
+    }));
+  });
+  draw('divpap', ['div_papiere'], (body, rows) => {
+    body.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.isin;
+      cell(tr, r.name); cell(tr, r.rhythmus);
+      cell(tr, `${ccyF(r.letzte, r.ccy)} (${dfmt(r.letzte_ex)})`);
+      cell(tr, r.rendite == null ? '–' : pct0.format(r.rendite)); cell(tr, pct0.format(r.steuer));
+      cell(tr, eurF.format(r.erhalten_netto)); cell(tr, eurF.format(r.erwartet_netto));
+      return tr;
+    }));
+  });
+  draw('chart_div', ['div_monate', 'div_summe'], (box, rows, [s]) => {
+    box.replaceChildren();
+    if (box.clientWidth === 0 || !rows.length) return;
+    const W = Math.max(280, box.clientWidth), H = 220;
+    const c1 = dash.colors[0];
+    legend(box, [[c1, 'Erhalten'], [c1, 'Erwartet']]);
+    const sw = box.querySelectorAll('.cp-legend i'); sw.forEach((i) => i.classList.add('sq'));
+    sw[1].style.background = `repeating-linear-gradient(45deg, ${c1} 0 2px, color-mix(in srgb, ${c1} 35%, transparent) 2px 4px)`;
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', 'Erhaltene und erwartete Dividenden je Monat');
+    const pid = 'hatch-div';
+    const pat = svg.append('defs').append('pattern').attr('id', pid).attr('width', 6).attr('height', 6).attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
+    pat.append('rect').attr('width', 6).attr('height', 6).attr('fill', c1).attr('opacity', 0.35);
+    pat.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 6).attr('stroke', c1).attr('stroke-width', 3);
+    const tot = (r) => r.erhalten + r.erwartet;
+    const y = d3.scaleLinear([0, d3.max(rows, tot) * 1.1 || 1], [H - 24, 8]).nice(4);
+    const ticks = y.ticks(4);
+    const ml = Math.ceil(measure(svg, ticks.map((v) => eur0.format(v)))) + 10;
+    const x = d3.scaleBand(rows.map((r) => r.month), [ml, W - 4]).padding(0.25);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - 4).attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).attr('stroke', 'var(--grid)');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 12).attr('fill', 'var(--ink-3)').text((v) => eur0.format(v));
+    const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - ml) / 56))));
+    svg.append('g').selectAll('text').data(rows.filter((r, i) => i % every === 0)).join('text').attr('x', (r) => x(r.month) + x.bandwidth() / 2).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', 'var(--ink-3)').text((r) => mfmt(r.month));
+    // Trennlinie „heute“ vor dem laufenden Monat
+    const cur = s.heute.slice(0, 7);
+    if (x(cur) != null) {
+      const xh = x(cur) - (x.step() * x.paddingInner()) / 2;
+      svg.append('line').attr('x1', xh).attr('x2', xh).attr('y1', 8).attr('y2', H - 24).attr('stroke', 'var(--axis)').attr('stroke-dasharray', '3 3');
+      svg.append('text').attr('x', xh + 4).attr('y', 14).attr('font-size', 11).attr('fill', 'var(--ink-3)').text('heute');
+    }
+    const bw = Math.min(24, x.bandwidth()), off = (x.bandwidth() - bw) / 2;
+    const col = (x0, y0, w, h, round) => {
+      if (h <= 0) return '';
+      const rr = round ? Math.min(4, w / 2, h) : 0;
+      return `M${x0},${y0 + h}V${y0 + rr}Q${x0},${y0} ${x0 + rr},${y0}H${x0 + w - rr}Q${x0 + w},${y0} ${x0 + w},${y0 + rr}V${y0 + h}Z`;
+    };
+    const GAP = 2;
+    const g = svg.append('g').selectAll('g').data(rows).join('g');
+    g.append('path').attr('fill', c1).attr('d', (r) => col(x(r.month) + off, y(r.erhalten), bw, y(0) - y(r.erhalten), r.erwartet <= 0));
+    g.append('path').attr('fill', `url(#${pid})`).attr('d', (r) => {
+      if (r.erwartet <= 0) return '';
+      const h = y(r.erhalten) - y(tot(r)) - (r.erhalten > 0 ? GAP : 0);
+      return col(x(r.month) + off, y(tot(r)), bw, h, true);
+    });
+    svg.append('line').attr('x1', ml).attr('x2', W - 4).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--axis)');
+    const t = tip(box); const so = svg.node().offsetTop;
+    g.append('rect').attr('x', (r) => x(r.month)).attr('width', x.bandwidth()).attr('y', 0).attr('height', H - 24).attr('fill', 'transparent')
+      .on('pointermove', (ev, r) => {
+        const items = [];
+        if (r.erhalten > 0 || r.month <= cur) items.push([c1, 'Erhalten', eurF.format(r.erhalten)]);
+        if (r.month >= cur) items.push([c1, 'Erwartet', eurF.format(r.erwartet)]);
+        tipRows(t, mfmt(r.month), items);
+        const k = box.clientWidth / W; placeTip(box, t, (x(r.month) + x.bandwidth() / 2) * k, so + y(tot(r)) * k);
+      })
+      .on('pointerleave', () => { t.hidden = true; });
   });
 
   // Erträge

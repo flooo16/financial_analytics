@@ -214,3 +214,53 @@ def test_kennzahlen_real(data, data_dir):
         assert r["twr_real"] == approx((1 + r["twr"]) / (1 + r["infl"]) - 1)
     # ohne Index: keine realen Werte
     assert all(r["infl"] is None and r["twr_real"] is None for r in kpi_periode(tx, data["verlauf"], data["zeitraeume"]))
+
+
+# ---------- Dividendenkalender ----------
+
+def _div_setup():
+    wp = [{"isin": "AAA", "short": "A", "kind": "Aktie", "ticker": "A.DE", "ccy": "EUR", "role": "depot"},
+          {"isin": "EEE", "short": "E", "kind": "ETF", "ticker": "E.DE", "ccy": "USD", "role": "depot"},
+          {"isin": "THE", "short": "T", "kind": "ETF", "ticker": "T.DE", "ccy": "EUR", "role": "depot"}]
+    pos = [{"isin": i, "name": n, "status": "offen", "shares": s, "price": pr}
+           for i, n, s, pr in (("AAA", "Aktie A", 10.0, 50.0), ("EEE", "ETF E", 100.0, 20.0), ("THE", "Thesaurierer", 5.0, 100.0))]
+    kurse = [{"week": "2026-12-14", "EURUSD=X": "1.25"}]
+    div = ([{"ticker": "A.DE", "ex_date": d, "amount": a, "quelle": "historie", "pay_date": ""}
+            for d, a in (("2025-12-01", "0.4"), ("2026-03-02", "0.5"), ("2026-06-01", "0.5"), ("2026-09-01", "0.5"), ("2026-12-01", "0.5"))]
+           + [{"ticker": "E.DE", "ex_date": d, "amount": a, "quelle": "historie", "pay_date": ""}
+              for d, a in (("2025-02-10", "0.2"), ("2026-02-10", "0.25"))]
+           + [{"ticker": "A.DE", "ex_date": "2027-03-04", "amount": "", "quelle": "angekuendigt", "pay_date": "2027-03-20"}])
+    tx = [{"date": "2026-12-11", "type": "DIVIDEND", "isin": "AAA", "amount": "5.0", "tax": "-1.0"}]  # 10 Tage nach Ex, 20 % Steuer
+    return tx, wp, pos, kurse, div
+
+
+def test_dividendenkalender():
+    from backend.calc.dividenden import dividenden
+
+    tx, wp, pos, kurse, div = _div_setup()
+    d = dividenden(tx, wp, pos, kurse, div, heute="2026-12-21")
+    ev = d["div_kalender"]
+    a = [e for e in ev if e["isin"] == "AAA"]
+    assert [e["ex_date"] for e in a] == ["2027-03-04", "2027-06-01", "2027-09-01", "2027-12-01"]
+    assert a[0]["status"] == "angekündigt" and a[0]["pay_date"] == "2027-03-20" and not a[0]["pay_geschaetzt"]
+    assert a[1]["pay_date"] == "2027-06-11" and a[1]["pay_geschaetzt"]          # Ex + 10 Tage aus eigener Zahlung
+    assert a[1]["brutto"] == approx(5.0) and a[1]["netto"] == approx(4.0)        # letzte Dividende, 20 % Steuer
+    e = [e for e in ev if e["isin"] == "EEE"]
+    assert len(e) == 1 and e[0]["ex_date"] == "2027-02-10"                        # jährlich
+    assert e[0]["per_share_eur"] == approx(0.2) and e[0]["netto"] == approx(16.0)  # 0,25 USD / 1,25; Steuer aller Dividenden
+    pap = {p["isin"]: p for p in d["div_papiere"]}
+    assert pap["AAA"]["rhythmus"] == "vierteljährlich" and pap["EEE"]["rhythmus"] == "jährlich"
+    assert pap["AAA"]["rendite"] == approx(2.0 / 50)
+    s = d["div_summe"][0]
+    assert s["ohne"] == ["Thesaurierer"] and s["naechste"]["isin"] == "EEE"
+    assert s["erhalten_12m"] == approx(4.0)
+    m = {r["month"]: r for r in d["div_monate"]}
+    assert len(m) == 24 and m["2026-12"]["erhalten"] == approx(4.0) and m["2027-02"]["erwartet"] == approx(16.0)
+
+
+def test_dividenden_ohne_daten():
+    from backend.calc.dividenden import dividenden
+
+    tx, wp, pos, kurse, _ = _div_setup()
+    d = dividenden(tx, wp, pos, kurse, [], heute="2026-12-21")
+    assert d["div_kalender"] == [] and not d["div_summe"][0]["daten"]
