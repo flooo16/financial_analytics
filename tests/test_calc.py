@@ -264,3 +264,30 @@ def test_dividenden_ohne_daten():
     tx, wp, pos, kurse, _ = _div_setup()
     d = dividenden(tx, wp, pos, kurse, [], heute="2026-12-21")
     assert d["div_kalender"] == [] and not d["div_summe"][0]["daten"]
+
+
+def test_inflation_faelligkeit():
+    from datetime import date
+    from backend import inflation as inf
+
+    assert inf.expected_month(date(2026, 12, 14)) == "2026-10"   # vor dem 15.: Vorvormonat
+    assert inf.expected_month(date(2026, 12, 15)) == "2026-11"   # ab dem 15.: Vormonat
+    assert inf.expected_month(date(2027, 1, 20)) == "2026-12"    # über den Jahreswechsel
+    rows = [{"month": "2026-11", "index": "104"}]
+    assert not inf.is_due(rows, date(2027, 1, 10)) and inf.is_due(rows, date(2027, 1, 16)) and inf.is_due([], date(2027, 1, 1))
+
+
+def test_inflation_automatik(tmp_path, monkeypatch):
+    from datetime import date
+    from backend import inflation as inf
+
+    calls = []
+    monkeypatch.setattr(inf, "update", lambda d: calls.append(d))
+    monkeypatch.setattr(inf, "_auto", {"versuch": 0.0, "job": None})
+    run = lambda f: f()
+    rows = [{"month": "2026-11", "index": "104"}]
+    assert not inf.refresh_if_due(tmp_path, rows, date(2027, 1, 10), now=1e6, run=run)       # noch nicht fällig
+    assert inf.refresh_if_due(tmp_path, rows, date(2027, 1, 16), now=1e6, run=run)           # fällig: holen
+    assert not inf.refresh_if_due(tmp_path, rows, date(2027, 1, 16), now=1e6 + 3600, run=run)  # gleicher Tag: warten
+    assert inf.refresh_if_due(tmp_path, rows, date(2027, 1, 17), now=1e6 + 86400, run=run)   # nächster Tag: erneut
+    assert calls == [tmp_path, tmp_path]

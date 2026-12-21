@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import live, loader
+from . import inflation, live, loader
 from .calc import compute_all
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -45,6 +45,8 @@ def datasets(with_live: bool = True) -> dict:
         raw = loader.load_all()
     except FileNotFoundError as e:
         raise HTTPException(503, f"Datei fehlt: {Path(e.filename).name}. Lege sie in data/ ab.") from e
+    if live.enabled():  # Netz erlaubt (in Tests aus)
+        inflation.refresh_if_due(loader.DATA_DIR, raw["inflation"])
     quotes = live.get(_live_tickers(raw["wertpapiere"])) if with_live else None
     key = (stamp, quotes["abruf"] if quotes else None, date.today())  # Kalender: neuer Tag
     with _lock:

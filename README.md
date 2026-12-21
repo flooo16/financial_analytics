@@ -45,7 +45,7 @@ Das Skript bringt den Export ins Dashboard-Format, zeigt die neuen Buchungen und
 
 Das Skript holt die Kurse ab der Vorwoche der letzten Zeile neu und ersetzt diese Wochen. Wochen ohne Handel übernehmen den letzten Kurs. Fehlt für Prime All-World (WEBJ.DE) ein Kurs, nimmt das Skript die Euro-Notierung WEBG.DE und rechnet sie in USD um.
 
-Am Ende holt es auch die Inflationsdaten nach `data/inflation.csv`: den Harmonisierten Verbraucherpreisindex (HVPI) für Österreich von Eurostat, kostenlos und ohne Anmeldung. Einzeln geht das mit `.venv/bin/python -m backend.inflation`. Fehlt die Datei, zeigt das Dashboard keine realen Renditen, alles andere funktioniert.
+Am Ende holt es auch die Inflationsdaten nach `data/inflation.csv`: den Harmonisierten Verbraucherpreisindex (HVPI) für Österreich von Eurostat, kostenlos und ohne Anmeldung. Das passiert außerdem **automatisch**: Eurostat veröffentlicht einen Monat etwa Mitte des Folgemonats (meist am 16.–19.). Ab dem 15. erwartet der Server deshalb den Vormonat; fehlt er, holt er die Daten beim nächsten Seitenaufruf im Hintergrund, höchstens einmal am Tag, bis sie da sind. Von Hand geht das mit `.venv/bin/python -m backend.inflation`. Fehlt die Datei, zeigt das Dashboard keine realen Renditen, alles andere funktioniert.
 
 Ebenso holt es die Dividenden pro Stück und angekündigte Ex-Tage von Yahoo nach `data/dividenden.csv` (einzeln: `.venv/bin/python -m backend.dividenden`). Daraus rechnet der Tab **Dividenden** den Kalender der nächsten 12 Monate.
 
